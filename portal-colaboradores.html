@@ -617,20 +617,28 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
   <div class="lbox">
     <div class="lbrow">Área Restrita</div>
     <h1 class="ltitle">Portal do Colaborador</h1>
-    <p class="lsub" id="loginSub">Digite a senha do escritório para acessar</p>
+    <p class="lsub" id="loginSub">Entre com seu e-mail e sua senha pessoal</p>
 
-    <!-- Passo 1: senha do escritório -->
-    <div class="pin-blk" id="pinblk" style="display:flex">
-      <div class="pin-lbl">Senha do escritório</div>
+    <!-- Passo 1: login individual (Supabase Auth) -->
+    <form class="pin-blk" id="pinblk" style="display:flex" onsubmit="event.preventDefault();doTeamLogin()">
+      <div class="pin-lbl">E-mail</div>
+      <input class="pin-in" type="email" id="emailIn" autocomplete="username" placeholder="seu@email.com" style="width:280px;letter-spacing:.02em;font-size:.9rem">
+      <div class="pin-lbl" style="margin-top:4px">Senha</div>
       <div class="pin-row">
-        <input class="pin-in" type="password" id="pinIn" maxlength="30" placeholder="······">
-        <button class="btn-go" id="btnEnter" onclick="doTeamLogin()">Entrar</button>
+        <input class="pin-in" type="password" id="pinIn" autocomplete="current-password" maxlength="72" placeholder="······" style="width:200px">
+        <button class="btn-go" id="btnEnter" type="submit">Entrar</button>
       </div>
       <div class="perr" id="perr"></div>
-    </div>
+      <span class="lnk" id="lnkFirst" onclick="esqueciSenha()">Primeiro acesso / Esqueci minha senha</span>
+    </form>
 
-    <!-- Passo 2: seleção de perfil (sem senha individual) -->
+    <!-- Passo 2: área geral do escritório -->
     <div id="ugridWrap" style="display:none">
+      <div style="display:flex;justify-content:center;gap:10px;align-items:center;margin-bottom:1rem;font-size:.75rem;color:var(--t2)">
+        <span id="loginEmailInfo"></span>
+        <button class="ibtn outlined" onclick="openPwModal('change')">Alterar senha</button>
+        <button class="ibtn outlined" onclick="logout()">Sair</button>
+      </div>
       <div class="ugrid" id="ugrid"></div>
 
       <!-- ✦ CLIENTES EM POTENCIAL — topo da área geral ✦ -->
@@ -727,6 +735,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
     <div class="psep"></div>
     <button class="ibtn outlined" id="btnAreaGeral" onclick="backToTeamArea()" style="gap:5px">← Área geral</button>
     <button class="ibtn outlined" id="btnTutorial">? Tutorial</button>
+    <button class="ibtn outlined" id="btnChPw" onclick="openPwModal('change')">Alterar senha</button>
     <button class="ibtn" id="btnLogout">Sair</button>
   </div>
 
@@ -1927,34 +1936,106 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
 const SUPABASE_URL = 'https://vzbqclzgfpcivmzzmiqc.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZ6YnFjbHpnZnBjaXZtenptaXFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzMTM5NDIsImV4cCI6MjA5Nzg4OTk0Mn0.nN-BdluxFGDnf324cQon1TBOYVcymAwiWWgZL3sm41U';
 
+// A chave "anon" é pública por definição (fica no navegador). Quem protege os
+// dados são as regras RLS do banco: sem login, nenhuma tabela pode ser lida.
 const SB_HEADERS = {
   'apikey': SUPABASE_KEY,
-  'Authorization': 'Bearer ' + SUPABASE_KEY,
   'Content-Type': 'application/json',
   'Prefer': 'return=representation',
 };
 
-// ── FETCH SUPABASE ────────────────────────────────────────
-// Chamadas diretas ao Supabase REST API (sem GAS no meio).
-async function sbFetch(path, opts = {}) {
-  const method  = (opts.method || 'GET').toUpperCase();
-  const headers = { ...SB_HEADERS, ...(opts.headers || {}) };
+// ═══════════════════════════════════════════════════════════
+// AUTENTICAÇÃO — Supabase Auth (e-mail + senha individual)
+// ═══════════════════════════════════════════════════════════
+const AUTH_KEY = 'acaoprev_sessao_v1';
+let sessao = null;          // { access_token, refresh_token, expires_at, email }
+let meuColab = null;        // id do colaborador logado ('rafael', 'pedro'...)
+let _refreshEmCurso = null;
 
+function salvarSessao(d) {
+  sessao = {
+    access_token:  d.access_token,
+    refresh_token: d.refresh_token,
+    expires_at:    Date.now() + ((d.expires_in || 3600) * 1000),
+    email:         (d.user && d.user.email) || (sessao && sessao.email) || '',
+    uid:           (d.user && d.user.id)    || (sessao && sessao.uid)   || '',
+  };
+  try { localStorage.setItem(AUTH_KEY, JSON.stringify(sessao)); } catch {}
+}
+function lerSessao() {
+  try { const s = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); return s && s.refresh_token ? s : null; }
+  catch { return null; }
+}
+function limparSessao() {
+  sessao = null; meuColab = null;
+  try { localStorage.removeItem(AUTH_KEY); localStorage.removeItem('acaoprev_data_v1'); } catch {}
+}
+
+async function authReq(path, body, token) {
+  const headers = { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' };
+  if (token) headers['Authorization'] = 'Bearer ' + token;
+  const r = await fetch(SUPABASE_URL + '/auth/v1' + path, {
+    method: body === undefined ? 'GET' : (path === '/user' ? 'PUT' : 'POST'),
+    headers, body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  let d = {}; try { d = await r.json(); } catch {}
+  if (!r.ok) {
+    const msg = d.error_description || d.msg || d.message || d.error || ('HTTP ' + r.status);
+    const e = new Error(msg); e.status = r.status; throw e;
+  }
+  return d;
+}
+
+async function authLogin(email, senha) {
+  const d = await authReq('/token?grant_type=password', { email, password: senha });
+  salvarSessao(d);
+}
+
+async function authRefresh() {
+  if (!sessao || !sessao.refresh_token) throw new Error('sem sessão');
+  if (!_refreshEmCurso) {
+    _refreshEmCurso = authReq('/token?grant_type=refresh_token', { refresh_token: sessao.refresh_token })
+      .then(d => salvarSessao(d))
+      .finally(() => { _refreshEmCurso = null; });
+  }
+  return _refreshEmCurso;
+}
+
+// Devolve um token válido (renova 60 s antes de expirar)
+async function tokenValido() {
+  if (!sessao) throw new Error('sem sessão');
+  if (Date.now() > sessao.expires_at - 60000) await authRefresh();
+  return sessao.access_token;
+}
+
+function sessaoExpirada() {
+  limparSessao();
+  logout(true);
+  document.getElementById('perr').textContent = 'Sua sessão expirou. Entre novamente.';
+}
+
+// ── FETCH SUPABASE ────────────────────────────────────────
+// Toda chamada vai com o token do colaborador logado.
+async function sbFetch(path, opts = {}, _tentativa = 0) {
+  const method  = (opts.method || 'GET').toUpperCase();
+  let token;
+  try { token = await tokenValido(); }
+  catch (e) { sessaoExpirada(); throw new Error('Sessão expirada'); }
+
+  const headers = { ...SB_HEADERS, 'Authorization': 'Bearer ' + token, ...(opts.headers || {}) };
   // Para INSERT, pede o objeto inserido de volta
   if (method === 'POST') headers['Prefer'] = 'return=representation';
 
-  const url = SUPABASE_URL + path;
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: opts.body || undefined,
-  });
+  const res = await fetch(SUPABASE_URL + path, { method, headers, body: opts.body || undefined });
 
+  if (res.status === 401 && _tentativa === 0) {
+    try { await authRefresh(); } catch { sessaoExpirada(); throw new Error('Sessão expirada'); }
+    return sbFetch(path, opts, 1);
+  }
   if (!res.ok) {
     const err = await res.text().catch(() => res.statusText);
     throw new Error('Supabase ' + method + ' ' + path + ': ' + err);
   }
-
   if (res.status === 204) return null; // DELETE / PATCH sem corpo
   const text = await res.text();
   return text ? JSON.parse(text) : null;
@@ -1988,20 +2069,48 @@ function gasOp(action, sheet, id, data) {
 
 // ── Normalização comum dos dados ─────────────────────────────
 function _normalizarDados() {
+  // A tabela leads NÃO tem coluna ts: o identificador único é o id (uuid).
+  // ts passa a ser derivado de created_at, apenas para exibição/ordenação.
   leadsAll.forEach(l => {
-    l.ts = Number(l.ts) || 0;
-    l.id = l.id || String(l.ts);
-    try { l.scriptHist = l.script_hist ? JSON.parse(l.script_hist) : []; } catch { l.scriptHist = []; }
+    l.ts = Number(l.ts) || (l.created_at ? Date.parse(l.created_at) : 0) || 0;
+    l.id = l.id ? String(l.id) : novoUUID();
+    try { l.scriptHist = Array.isArray(l.scriptHist) ? l.scriptHist : (l.script_hist ? JSON.parse(l.script_hist) : []); } catch { l.scriptHist = []; }
   });
-  ativAll.forEach(a => { a.ts = Number(a.ts) || 0; a.id = a.id || String(a.ts); });
+  ativAll.forEach(a => {
+    a.ts = Number(a.ts) || (a.created_at ? Date.parse(a.created_at) : 0) || 0;
+    a.id = a.id ? String(a.id) : String(a.ts);
+  });
+  ativAll.sort((a, b) => b.ts - a.ts); // mais recentes primeiro
   finAll.forEach(f => {
     f.valor = parseFloat(f.valor) || 0;
     f.pago = f.pago === true || f.pago === 'true' || f.pago === 1;
   });
-  if (!finAll.length) {
-    finAll = FIN_SEED.map(l => ({...l}));
-    finAll.forEach(l => gasOp('create', 'financeiro', null, l));
-  }
+  // (removido) re-semeadura automática do financeiro: se a leitura falhasse,
+  // o portal reinseria FIN_SEED a cada entrada. initFin() já usa o seed só localmente.
+}
+
+// Gera um UUID v4 (ids das tabelas do Supabase)
+function novoUUID() {
+  if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {
+    const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16);
+  });
+}
+
+// Converte um lead do estado local para uma linha válida da tabela leads
+// (colunas reais: id, user_id, nome, tel, area, obs, etapa, notes, script_hist, created_at)
+function leadParaDB(l) {
+  return {
+    id: l.id,
+    user_id: l.user_id,
+    nome: l.nome,
+    tel: l.tel || null,
+    area: l.area,
+    obs: l.obs || null,
+    etapa: String(l.etapa || '1'),
+    notes: l.notes || null,
+    script_hist: JSON.stringify(l.scriptHist || []),
+  };
 }
 
 // ── Helper: renderiza seção de Casos em Análise na tela de entrada ─
@@ -2033,19 +2142,19 @@ function _renderLoginCasosGrid(data) {
     return `<div class="caso-card" style="padding:.75rem 1rem;font-size:.82rem;cursor:pointer;border-color:var(--gold);background:rgba(201,168,76,.06)"
       onclick='openLoginCasoDetalhe("${c.id}")'>
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:.35rem">
-        <div style="font-family:'Marcellus',serif;font-size:.88rem;color:var(--text);line-height:1.3">${c.nome}</div>
+        <div style="font-family:'Marcellus',serif;font-size:.88rem;color:var(--text);line-height:1.3">${escH(c.nome)}</div>
         <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
           ${advBadge}
           <span class="caso-status em_analise" style="white-space:nowrap">Em análise</span>
         </div>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.3rem">
-        ${c.tipo_caso?`<span class="caso-tag">${c.tipo_caso}</span>`:''}
-        ${c.cidade?`<span class="caso-tag">${c.cidade}/${c.uf}</span>`:''}
+        ${c.tipo_caso?`<span class="caso-tag">${escH(c.tipo_caso)}</span>`:''}
+        ${c.cidade?`<span class="caso-tag">${escH(c.cidade)}/${escH(c.uf)}</span>`:''}
       </div>
-      ${c.whatsapp?`<div style="font-size:.77rem;color:var(--t2);margin-bottom:.25rem">📱 ${c.whatsapp}</div>`:''}
+      ${c.whatsapp?`<div style="font-size:.77rem;color:var(--t2);margin-bottom:.25rem">📱 ${escH(c.whatsapp)}</div>`:''}
       <div style="font-size:.72rem;color:var(--t3)">${dt}</div>
-      ${c.relato?`<div style="margin-top:.4rem;font-size:.79rem;color:var(--t2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${c.relato}</div>`:''}
+      ${c.relato?`<div style="margin-top:.4rem;font-size:.79rem;color:var(--t2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">${escH(c.relato)}</div>`:''}
       <div style="margin-top:.5rem;display:flex;justify-content:space-between;align-items:center;gap:6px">
         <button onclick='event.stopPropagation();openAddClienteFromCaso("${casoData}")'
           style="background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.4);border-radius:4px;color:var(--gold);font-size:.67rem;padding:3px 9px;cursor:pointer;letter-spacing:.06em;font-family:Lora,serif;flex:1">
@@ -2685,7 +2794,8 @@ function updateCasosBadge(n) {
 // CASOS — detalhe / edição
 // ═══════════════════════════════════════════════════════════
 async function openCasoDetalhe(id) {
-  casoAtual = casosAll.find(c => c.id === id);
+  casoAtual = casosAll.find(c => c.id === id)
+           || (window._arquivoCache || []).find(c => c.id === id);
   if (!casoAtual) return;
   const c = casoAtual;
   const dt = new Date(c.created_at).toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
@@ -2756,7 +2866,7 @@ async function saveAddCaso() {
         tipo_caso: tipo,
         relato,
         origem:    document.getElementById('ac-origem').value,
-        responsavel: cu ? cu.id : null,
+        responsavel: cu ? cu.id : meuColab,
         status:    'em_analise',
       }),
     });
@@ -2815,7 +2925,7 @@ document.getElementById('loginCliBusca')?.addEventListener('input', renderLoginC
 // ═══════════════════════════════════════════════════════════
 // CONFIG
 // ═══════════════════════════════════════════════════════════
-const TEAM_PASSWORD = 'acaoprev2026'; // ← altere aqui para mudar a senha do escritório
+// (removida a senha única do escritório: o acesso agora é por login individual no Supabase Auth)
 const USERS = [
   {id:'rafael',   name:'Rafael Bered',    initials:'RB', role:'Advogado Principal',  color:'#C9A84C'},
   {id:'pedro',    name:'Pedro Outeiral',  initials:'PO', role:'Advogado Sênior',     color:'#7878d4'},
@@ -2876,44 +2986,42 @@ function aplicarCache(c) {
   _normalizarDados();
 }
 
-function getLeads() { return leadsAll.filter(l => (l.user_id || l.colaborador_id) === cu.id); }
+// Dono dos leads/atividades = id do login no Supabase (coluna user_id é uuid → auth.users)
+const meuUid = () => (sessao && sessao.uid) || '';
+
+function getLeads() { return leadsAll.filter(l => l.user_id === meuUid()); }
 
 function setLeads(v) {
   // Mapas antigo × novo para detectar creates, updates e deletes
   const oldMap = {};
-  leadsAll.filter(l => (l.user_id || l.colaborador_id) === cu.id).forEach(l => { oldMap[l.id] = l; });
+  leadsAll.filter(l => l.user_id === meuUid()).forEach(l => { oldMap[l.id] = l; });
   const newMap = {};
   v.forEach(l => {
-    l.id = l.id || String(l.ts);
-    l.user_id = cu.id;          // nome real da coluna no DB
-    l.colaborador_id = cu.id;   // mantém para compatibilidade local
-    l.script_hist = JSON.stringify(l.scriptHist || []);
+    l.id = l.id || novoUUID();
+    l.user_id = meuUid();
     newMap[l.id] = l;
   });
   // Deletes
   Object.keys(oldMap).forEach(k => { if (!newMap[k]) gasOp('delete', 'leads', k, null); });
-  // Creates / Updates
+  // Creates / Updates — envia SÓ as colunas que existem na tabela
   v.forEach(l => {
-    if (!oldMap[l.id]) gasOp('create', 'leads', null, l);
-    else               gasOp('update', 'leads', l.id, l);
+    if (!oldMap[l.id]) gasOp('create', 'leads', null, leadParaDB(l));
+    else               gasOp('update', 'leads', l.id, leadParaDB(l));
   });
   // Atualiza memória
-  leadsAll = leadsAll.filter(l => (l.user_id || l.colaborador_id) !== cu.id).concat(v);
+  leadsAll = leadsAll.filter(l => l.user_id !== meuUid()).concat(v);
   updateStats(); renderLeads(); renderFunil(); renderPerfilCards();
 }
 
-function getAtiv() { return ativAll.filter(a => (a.user_id || a.colaborador_id) === cu.id); }
+function getAtiv() { return ativAll.filter(a => a.user_id === meuUid()); }
 
 function addAtiv(txt) {
-  // Payload para o Supabase: usa user_id (nome real da coluna no DB)
-  // id e created_at são auto-gerados pelo banco
-  const payload = { txt, user_id: cu.id };
+  const payload = { id: novoUUID(), txt, user_id: meuUid() };
   gasOp('create', 'atividades', null, payload);
-  // Estado local inclui id temporário e campo colaborador_id para compatibilidade
-  const a = { ...payload, colaborador_id: cu.id, id: String(Date.now()), created_at: new Date().toISOString() };
+  const a = { ...payload, ts: Date.now(), created_at: new Date().toISOString() };
   ativAll.unshift(a);
   // Limita a 40 por colaborador
-  const mine = ativAll.filter(x => (x.user_id || x.colaborador_id) === cu.id);
+  const mine = ativAll.filter(x => x.user_id === meuUid());
   if (mine.length > 40) {
     const toDelete = mine.slice(40);
     toDelete.forEach(d => { gasOp('delete', 'atividades', d.id, null); ativAll = ativAll.filter(x => x !== d); });
@@ -2925,30 +3033,70 @@ function addAtiv(txt) {
 // LOGIN
 // ═══════════════════════════════════════════════════════════
 function renderLoginGrid(){
-  document.getElementById('ugrid').innerHTML = USERS.map(u=>`
+  // Mostra apenas o perfil do colaborador logado
+  const lista = USERS.filter(u => !meuColab || u.id === meuColab);
+  document.getElementById('ugrid').innerHTML = lista.map(u=>`
     <div class="ucard" data-id="${u.id}" onclick="selUser('${u.id}')">
       <div class="uav" style="color:${u.color};border-color:${u.color}">${u.initials}</div>
       <div class="un">${u.name}</div><div class="ur">${u.role}</div>
+      <div class="ur" style="color:var(--gold);margin-top:2px">Entrar no portal →</div>
     </div>`).join('');
+  document.getElementById('ugrid').style.gridTemplateColumns = 'minmax(180px,240px)';
+  document.getElementById('ugrid').style.justifyContent = 'center';
 }
-function doTeamLogin(){
-  const pin=document.getElementById('pinIn').value.trim();
-  if(!pin){ document.getElementById('perr').textContent='Digite a senha do escritório.'; return; }
-  if(pin===TEAM_PASSWORD){
-    document.getElementById('pinblk').style.display='none';
-    document.getElementById('loginSub').textContent='Selecione seu perfil para entrar';
-    document.getElementById('ugridWrap').style.display='block';
-    // Expande lbox e carrega casos + clientes
-    document.querySelector('.lbox').style.maxWidth='960px';
-    populateRespSelects();
-    // loadAllGasData carrega todas as 6 planilhas de uma vez (casos, clientes,
-    // leads, atividades, potenciais, financeiro) e exibe do cache se disponível.
-    loadAllGasData();
-  } else {
-    document.getElementById('perr').textContent='Senha incorreta. Tente novamente.';
+
+// Descobre qual colaborador corresponde ao e-mail logado (tabela colaboradores)
+async function carregarMeuColab(){
+  const d = await sbFetch('/rest/v1/colaboradores?select=user_key');
+  meuColab = Array.isArray(d) && d[0] ? d[0].user_key : null;
+  if(!meuColab || !USERS.some(u=>u.id===meuColab))
+    throw new Error('Este e-mail não está cadastrado como colaborador do escritório.');
+}
+
+// Mostra a área geral (passo 2) depois de autenticado
+async function abrirAreaGeral(){
+  await carregarMeuColab();
+  document.getElementById('pinblk').style.display='none';
+  document.getElementById('loginSub').textContent='Área geral do escritório';
+  document.getElementById('loginEmailInfo').textContent = sessao ? sessao.email : '';
+  document.getElementById('ugridWrap').style.display='block';
+  document.querySelector('.lbox').style.maxWidth='960px';
+  renderLoginGrid();
+  populateRespSelects();
+  loadAllGasData();
+}
+
+async function doTeamLogin(){
+  const email=document.getElementById('emailIn').value.trim();
+  const senha=document.getElementById('pinIn').value;
+  const perr=document.getElementById('perr');
+  if(!email||!senha){ perr.textContent='Informe e-mail e senha.'; return; }
+  const btn=document.getElementById('btnEnter');
+  btn.disabled=true; perr.textContent='Entrando...';
+  try{
+    await authLogin(email, senha);
+    await abrirAreaGeral();
+    perr.textContent='';
     document.getElementById('pinIn').value='';
-    document.getElementById('pinIn').focus();
-  }
+  }catch(e){
+    if(e.status===400||e.status===401) perr.textContent='E-mail ou senha incorretos.';
+    else perr.textContent=e.message||'Não foi possível entrar.';
+    if(sessao && !meuColab) { await authReq('/logout',{},sessao.access_token).catch(()=>{}); limparSessao(); }
+    document.getElementById('pinIn').value='';
+  }finally{ btn.disabled=false; }
+}
+
+async function esqueciSenha(){
+  const email=document.getElementById('emailIn').value.trim();
+  const perr=document.getElementById('perr');
+  if(!email){ perr.textContent='Digite seu e-mail acima e clique novamente.'; return; }
+  try{
+    const volta = location.origin + location.pathname;
+    await authReq('/recover?redirect_to='+encodeURIComponent(volta), { email });
+    perr.style.color='var(--gold)';
+    perr.textContent='Se o e-mail estiver cadastrado, você receberá um link para criar a senha.';
+    setTimeout(()=>{ perr.style.color=''; }, 8000);
+  }catch(e){ perr.textContent='Não foi possível enviar o e-mail: '+(e.message||e); }
 }
 
 // loadLoginCasos: busca casos frescos do Supabase e renderiza a grade da tela de entrada.
@@ -3015,6 +3163,7 @@ async function loadLoginArquivo(){
   grid.innerHTML = '';
   try {
     const lista = await sbFetch('/rest/v1/casos?status=eq.arquivado&order=created_at.desc&limit=200') || [];
+    window._arquivoCache = lista;
     if(badge) badge.textContent = lista.length ? lista.length + ' caso' + (lista.length>1?'s':'') : '';
     if(!lista.length){
       if(msg) msg.textContent = 'Nenhum caso arquivado.';
@@ -3025,7 +3174,7 @@ async function loadLoginArquivo(){
     grid.innerHTML = lista.map(c => {
       const dt = new Date(c.created_at).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric'});
       const icon = TIPO_ICON[c.tipo_caso] || '📦';
-      return `<div class="caso-card" style="opacity:.8;cursor:pointer" onclick="openLoginCasoDetalhe(${c.id})">
+      return `<div class="caso-card" style="opacity:.8;cursor:pointer" onclick="openLoginCasoDetalhe('${c.id}')">
         <div class="caso-header"><div class="caso-tipo">${icon} ${escH(c.tipo_caso||'Caso')}</div></div>
         <div class="caso-nome">${escH(c.nome_completo||c.nome||'Sem nome')}</div>
         <div class="caso-meta">
@@ -3037,7 +3186,7 @@ async function loadLoginArquivo(){
           <span class="caso-data">${dt}</span>
         </div>
         <div style="display:flex;gap:6px;margin-top:.5rem;padding-top:.4rem;border-top:1px solid var(--brd)">
-          <button onclick="event.stopPropagation();desarquivarCaso(${c.id})" class="btn-sm ghost" style="flex:1;font-size:.72rem;border-color:rgba(201,168,76,.3);color:var(--gold)">↩️ Desarquivar</button>
+          <button onclick="event.stopPropagation();desarquivarCaso('${c.id}')" class="btn-sm ghost" style="flex:1;font-size:.72rem;border-color:rgba(201,168,76,.3);color:var(--gold)">↩️ Desarquivar</button>
         </div>
       </div>`;
     }).join('');
@@ -3070,20 +3219,20 @@ function renderLoginClientes(){
     const advBadge = makeAdvBadges(c.responsavel, 22, '.58rem');
     return `<div class="caso-card" style="padding:.75rem 1rem;font-size:.82rem;cursor:pointer" onclick='openCliDetalhe("${c.id}")'>
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:.3rem">
-        <div style="font-family:'Marcellus',serif;font-size:.88rem;color:var(--text);line-height:1.3">${c.nome}</div>
+        <div style="font-family:'Marcellus',serif;font-size:.88rem;color:var(--text);line-height:1.3">${escH(c.nome)}</div>
         <span class="caso-status ${SC[c.status]||'novo'}" style="white-space:nowrap;flex-shrink:0">${SL[c.status]||c.status}</span>
       </div>
-      ${c.cpf?`<div style="font-size:.73rem;color:var(--t3);margin-bottom:.25rem">CPF: ${c.cpf}</div>`:''}
+      ${c.cpf?`<div style="font-size:.73rem;color:var(--t3);margin-bottom:.25rem">CPF: ${escH(c.cpf)}</div>`:''}
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:.3rem">
-        ${c.tipo_beneficio?`<span class="caso-tag">${c.tipo_beneficio}</span>`:''}
-        ${c.cidade?`<span class="caso-tag">${c.cidade}${c.uf?'/'+c.uf:''}</span>`:''}
+        ${c.tipo_beneficio?`<span class="caso-tag">${escH(c.tipo_beneficio)}</span>`:''}
+        ${c.cidade?`<span class="caso-tag">${escH(c.cidade)}${c.uf?'/'+c.uf:''}</span>`:''}
       </div>
       ${c.whatsapp?fmtTels(c.whatsapp):''}
-      ${c.nb?`<div style="font-size:.73rem;color:var(--t3);margin-bottom:.2rem">NB: ${c.nb}</div>`:''}
-      ${c.numero_processo?`<div style="font-size:.73rem;color:var(--t3);margin-bottom:.2rem">Proc.: ${c.numero_processo}${c.jurisdicao?` <span style="background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:0 4px;font-size:.68rem;color:var(--gold)">${c.jurisdicao}</span>`:''}</div>`:''}
+      ${c.nb?`<div style="font-size:.73rem;color:var(--t3);margin-bottom:.2rem">NB: ${escH(c.nb)}</div>`:''}
+      ${c.numero_processo?`<div style="font-size:.73rem;color:var(--t3);margin-bottom:.2rem">Proc.: ${escH(c.numero_processo)}${c.jurisdicao?` <span style="background:rgba(201,168,76,.15);border:1px solid rgba(201,168,76,.3);border-radius:3px;padding:0 4px;font-size:.68rem;color:var(--gold)">${escH(c.jurisdicao)}</span>`:''}</div>`:''}
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:.45rem;padding-top:.4rem;border-top:1px solid var(--brd)">
         <div style="display:flex;align-items:center;gap:5px">${advBadge}<span style="font-size:.7rem;color:var(--t3)">${c.fase_processual||''}</span></div>
-        ${c.drive_link?`<a href="${c.drive_link}" target="_blank" onclick="event.stopPropagation()" style="font-size:.7rem;color:var(--gold);text-decoration:none;border:1px solid rgba(201,168,76,.3);border-radius:4px;padding:2px 7px">📁 Drive</a>`:''}
+        ${c.drive_link?`<a href="${escH(c.drive_link)}" target="_blank" onclick="event.stopPropagation()" style="font-size:.7rem;color:var(--gold);text-decoration:none;border:1px solid rgba(201,168,76,.3);border-radius:4px;padding:2px 7px">📁 Drive</a>`:''}
       </div>
     </div>`;
   }).join('');
@@ -3108,6 +3257,7 @@ async function deleteCaso(id){
   }
 }
 function selUser(id){
+  if(!sessao || id!==meuColab) return; // só entra no próprio perfil
   cu = USERS.find(u=>u.id===id);
   enterPortal();
 }
@@ -3157,6 +3307,7 @@ async function reloadArquivo(){
     if (tipo) qs += `&tipo_caso=eq.${encodeURIComponent(tipo)}`;
     if (uf)   qs += `&uf=eq.${encodeURIComponent(uf)}`;
     const lista = await sbFetch(qs, { headers: { 'Prefer': 'return=representation' } });
+    window._arquivoCache = lista || [];
     renderArquivoMorto(lista);
   } catch(e) {
     grid.innerHTML = '<div style="color:#d47878;font-size:.82rem;text-align:center;padding:3rem">Erro ao carregar arquivo. Verifique a conexão.</div>';
@@ -3192,8 +3343,8 @@ function renderArquivoMorto(lista){
         <span class="caso-data">${dtStr}</span>
       </div>
       <div style="display:flex;gap:6px;margin-top:.6rem;padding-top:.45rem;border-top:1px solid var(--brd)">
-        <button onclick="openCasoDetalhe(${c.id})" class="btn-sm ghost" style="flex:1;font-size:.73rem">✏️ Ver/Editar</button>
-        <button onclick="desarquivarCaso(${c.id})" class="btn-sm ghost" style="flex:1;font-size:.73rem;border-color:rgba(201,168,76,.3);color:var(--gold)">↩️ Desarquivar</button>
+        <button onclick="openCasoDetalhe('${c.id}')" class="btn-sm ghost" style="flex:1;font-size:.73rem">✏️ Ver/Editar</button>
+        <button onclick="desarquivarCaso('${c.id}')" class="btn-sm ghost" style="flex:1;font-size:.73rem;border-color:rgba(201,168,76,.3);color:var(--gold)">↩️ Desarquivar</button>
       </div>
     </div>`;
   }).join('') + '</div>';
@@ -3217,22 +3368,21 @@ function enterPortal(){
   if(cu.id === 'vinicius') initFin();
   activateTab('casos');
 }
-function logout(){
+async function logout(silencioso){
+  if(!silencioso && sessao){ authReq('/logout',{},sessao.access_token).catch(()=>{}); }
+  limparSessao();
   cu=null; selU=null;
+  leadsAll=[]; ativAll=[]; potenciaisAll=[]; finAll=[]; casosAll=[]; clientesAll=[]; finData=[];
   document.getElementById('s-portal').classList.remove('on');
   document.getElementById('s-login').classList.add('on');
-  // Volta para o passo 1 (senha do escritório)
+  // Volta para o passo 1 (login)
   document.getElementById('pinblk').style.display='flex';
   document.getElementById('pinIn').value='';
   document.getElementById('perr').textContent='';
-  document.getElementById('loginSub').textContent='Digite a senha do escritório para acessar';
+  document.getElementById('loginSub').textContent='Entre com seu e-mail e sua senha pessoal';
   document.getElementById('ugridWrap').style.display='none';
-  document.getElementById('loginCasosGrid').innerHTML='';
-  document.getElementById('loginCasosMsg').textContent='';
-  document.getElementById('loginCasosBadge').textContent='';
-  document.getElementById('loginClientesGrid').innerHTML='';
-  document.getElementById('loginClientesMsg').textContent='';
-  document.getElementById('loginCliBadge').textContent='';
+  ['loginCasosGrid','loginClientesGrid','loginArquivoGrid','potGrid'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
+  ['loginCasosMsg','loginCasosBadge','loginClientesMsg','loginCliBadge','loginArqBadge'].forEach(id=>{ const el=document.getElementById(id); if(el) el.textContent=''; });
   document.querySelector('.lbox').style.maxWidth='';
 }
 
@@ -3244,7 +3394,7 @@ function backToTeamArea(){
   // Mantém ugridWrap visível (senha já foi validada) e recarrega dados
   document.getElementById('pinblk').style.display='none';
   document.getElementById('ugridWrap').style.display='block';
-  document.getElementById('loginSub').textContent='Selecione seu perfil para entrar';
+  document.getElementById('loginSub').textContent='Área geral do escritório';
   document.querySelector('.lbox').style.maxWidth='960px';
   // Atualiza tudo — refresh silencioso em background
   loadAllGasData(true);
@@ -3253,13 +3403,14 @@ function backToTeamArea(){
 // ═══════════════════════════════════════════════════════════
 // SENHA MODAL
 // ═══════════════════════════════════════════════════════════
+// ctx: 'change' (logado, alterar senha) ou 'recovery' (veio do link do e-mail)
 function openPwModal(ctx){
   pwCtx=ctx;
-  const first=ctx==='first';
-  document.getElementById('mpwT').textContent = first ? 'Primeiro acesso — Crie sua senha' : 'Alterar senha';
-  document.getElementById('mpwS').textContent = first
-    ? `Olá, ${selU.name.split(' ')[0]}! A senha padrão "${DEFAULT_PIN}" será substituída pela sua senha pessoal.`
-    : 'Defina uma nova senha pessoal para o portal.';
+  const rec = ctx==='recovery';
+  document.getElementById('mpwT').textContent = rec ? 'Criar nova senha' : 'Alterar senha';
+  document.getElementById('mpwS').textContent = rec
+    ? 'Defina sua senha pessoal de acesso ao portal (mínimo 8 caracteres).'
+    : 'Defina uma nova senha pessoal (mínimo 8 caracteres).';
   document.getElementById('mpwN').value='';
   document.getElementById('mpwC').value='';
   document.getElementById('mpwE').textContent='';
@@ -3267,17 +3418,55 @@ function openPwModal(ctx){
   document.getElementById('mpwN').focus();
 }
 function closePwModal(){ document.getElementById('modPw').style.display='none'; }
-function savePw(){
-  const nw=document.getElementById('mpwN').value.trim();
-  const cf=document.getElementById('mpwC').value.trim();
+async function savePw(){
+  const nw=document.getElementById('mpwN').value;
+  const cf=document.getElementById('mpwC').value;
   const e=document.getElementById('mpwE');
-  if(nw.length<4){ e.textContent='Mínimo 4 caracteres.'; return; }
+  if(nw.length<8){ e.textContent='Mínimo 8 caracteres.'; return; }
   if(nw!==cf){ e.textContent='As senhas não coincidem.'; return; }
-  const target = pwCtx==='first' ? selU : cu;
-  setUserPw(target.id, nw);
-  closePwModal();
-  if(pwCtx==='first'){ cu=selU; enterPortal(); }
-  else alert('Senha alterada com sucesso!');
+  e.textContent='Salvando...';
+  try{
+    const token = await tokenValido();
+    await authReq('/user', { password: nw }, token);
+    closePwModal();
+    if(pwCtx==='recovery'){
+      history.replaceState(null,'',location.pathname);
+      await abrirAreaGeral();
+    } else alert('Senha alterada com sucesso!');
+  }catch(err){
+    e.textContent = 'Não foi possível salvar: ' + (err.message||err);
+  }
+}
+
+// Ao abrir a página: trata link de recuperação de senha ou restaura sessão salva
+async function iniciarSessao(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(h.get('access_token') && h.get('refresh_token')){
+    salvarSessao({ access_token:h.get('access_token'), refresh_token:h.get('refresh_token'),
+                   expires_in:Number(h.get('expires_in'))||3600 });
+    try{
+      const u = await authReq('/user', undefined, sessao.access_token);
+      sessao.email = u.email || '';
+      sessao.uid   = u.id || '';
+      localStorage.setItem(AUTH_KEY, JSON.stringify(sessao));
+    }catch{}
+    history.replaceState(null,'',location.pathname);
+    if(h.get('type')==='recovery' || h.get('type')==='invite' || h.get('type')==='signup'){ openPwModal('recovery'); return; }
+  } else if(h.get('error_description')){
+    document.getElementById('perr').textContent = 'Link inválido ou expirado. Peça um novo em "Esqueci minha senha".';
+    history.replaceState(null,'',location.pathname);
+    return;
+  } else {
+    sessao = lerSessao();
+  }
+  if(!sessao) return;
+  try{
+    if(sessao.email) document.getElementById('emailIn').value = sessao.email;
+    await abrirAreaGeral();
+  }catch(e){
+    limparSessao();
+    document.getElementById('perr').textContent = e.message==='Sessão expirada' ? 'Sua sessão expirou. Entre novamente.' : (e.message||'');
+  }
 }
 
 // ═══════════════════════════════════════════════════════════
@@ -3323,46 +3512,48 @@ function renderLeads(){
   const c=document.getElementById('leadsList');
   if(!leads.length){ c.innerHTML='<div class="empty">Nenhum lead cadastrado ainda.</div>'; return; }
   c.innerHTML=leads.map((l)=>{
-    const ts=l.ts;
+    // Identificador único = id (uuid do Supabase). O ts vinha 0 para todos os leads
+    // carregados do banco, e os botões sempre agiam sobre o primeiro lead.
+    const id=l.id;
     return `<div class="lcard">
       <div class="lcard-step">${l.etapa||1}</div>
       <div class="lcard-info">
-        <div class="lcard-name">${l.nome}</div>
-        <div class="lcard-meta">${l.tel?l.tel+' · ':''}${l.area}${(l.notes||l.obs)?' · '+(l.notes||l.obs):''}</div>
+        <div class="lcard-name">${escH(l.nome)}</div>
+        <div class="lcard-meta">${l.tel?escH(l.tel)+' · ':''}${escH(l.area)}${(l.notes||l.obs)?' · '+escH(l.notes||l.obs):''}</div>
       </div>
       <div class="lcard-r">
         <span class="badge b-${l.etapa||1}">${ETAPA_LABEL[l.etapa||1]}</span>
-        <button class="lbtn" onclick="advLead(${ts})">Avançar</button>
-        <button class="lbtn" onclick="openEdit(${ts})">Editar</button>
-        <button class="lbtn" onclick="genScriptFor(${ts})">Script</button>
-        <button class="lbtn" onclick="delLead(${ts})">✕</button>
+        <button class="lbtn" onclick="advLead('${id}')">Avançar</button>
+        <button class="lbtn" onclick="openEdit('${id}')">Editar</button>
+        <button class="lbtn" onclick="genScriptFor('${id}')">Script</button>
+        <button class="lbtn" onclick="delLead('${id}')">✕</button>
       </div>
     </div>`;
   }).join('');
 }
 
-function advLead(ts){
+function advLead(id){
   const leads=getLeads();
-  const i=leads.findIndex(l=>l.ts===ts);
+  const i=leads.findIndex(l=>l.id===id);
   if(i<0) return;
   const cur=parseInt(leads[i].etapa||1);
   if(cur<6){
     leads[i].etapa=String(cur+1);
-    addAtiv(`<strong>${leads[i].nome}</strong> avançou para etapa ${leads[i].etapa}: ${ETAPA_LABEL[leads[i].etapa]}`);
+    addAtiv(`<strong>${escH(leads[i].nome)}</strong> avançou para etapa ${leads[i].etapa}: ${ETAPA_LABEL[leads[i].etapa]}`);
     setLeads(leads);
   }
 }
-function delLead(ts){
+function delLead(id){
   if(!confirm('Remover este lead?')) return;
   const leads=getLeads();
-  const i=leads.findIndex(l=>l.ts===ts);
+  const i=leads.findIndex(l=>l.id===id);
   if(i<0) return;
-  addAtiv(`Lead <strong>${leads[i].nome}</strong> removido`);
+  addAtiv(`Lead <strong>${escH(leads[i].nome)}</strong> removido`);
   leads.splice(i,1); setLeads(leads);
 }
-function genScriptFor(ts){
+function genScriptFor(id){
   const leads=getLeads();
-  const l=leads.find(l=>l.ts===ts);
+  const l=leads.find(l=>l.id===id);
   if(!l) return;
   document.getElementById('scArea').value=l.area;
   document.getElementById('scNome').value=l.nome.split(' ')[0];
@@ -3386,17 +3577,17 @@ function saveLead(){
   const leads=getLeads();
   const novo={nome, tel:document.getElementById('lTel').value.trim(),
     area:document.getElementById('lArea').value, obs:document.getElementById('lObs').value.trim(),
-    etapa:'1', ts:Date.now(), scriptHist:[]};
+    etapa:'1', id:novoUUID(), ts:Date.now(), scriptHist:[]};
   leads.push(novo);
-  addAtiv(`Lead <strong>${nome}</strong> adicionado — ${novo.area}`);
+  addAtiv(`Lead <strong>${escH(nome)}</strong> adicionado — ${novo.area}`);
   setLeads(leads);
   closeAddLead();
 }
 
 // edit modal
-function openEdit(ts){
+function openEdit(id){
   const leads=getLeads();
-  editIdx=leads.findIndex(l=>l.ts===ts);
+  editIdx=leads.findIndex(l=>l.id===id);
   if(editIdx<0) return;
   const l=leads[editIdx];
   document.getElementById('eEtapa').value=l.etapa||1;
@@ -3415,9 +3606,9 @@ function saveEdit(){
   leads[editIdx].area=document.getElementById('eArea').value;
   leads[editIdx].notes=newNotes;
   if(leads[editIdx].etapa!==oldEtapa)
-    addAtiv(`<strong>${leads[editIdx].nome}</strong> editado — etapa ${leads[editIdx].etapa}`);
+    addAtiv(`<strong>${escH(leads[editIdx].nome)}</strong> editado — etapa ${leads[editIdx].etapa}`);
   if(newNotes!==oldNotes)
-    addAtiv(`<strong>${leads[editIdx].nome}</strong> — observações atualizadas`);
+    addAtiv(`<strong>${escH(leads[editIdx].nome)}</strong> — observações atualizadas`);
   setLeads(leads); closeEdit();
 }
 
@@ -3440,7 +3631,8 @@ function doImport(){
     let area='Isenção de IR';
     if(areaRaw.includes('acid')) area='Auxílio-Acidente';
     else if(areaRaw.includes('teto')||areaRaw.includes('acp')) area='ACP dos Tetos';
-    leads.push({nome:parts[0],tel:parts[1]||'',area,obs:'',etapa:'1',ts:Date.now(),scriptHist:[]});
+    // id próprio para cada linha (antes todas recebiam o mesmo Date.now() e colidiam)
+    leads.push({nome:parts[0],tel:parts[1]||'',area,obs:'',etapa:'1',id:novoUUID(),ts:Date.now()+added,scriptHist:[]});
     added++;
   });
   setLeads(leads);
@@ -3451,6 +3643,20 @@ function doImport(){
 // ═══════════════════════════════════════════════════════════
 // SCRIPTS TAB
 // ═══════════════════════════════════════════════════════════
+// IA: a chamada passa pela função /api/claude da Vercel, que guarda a
+// chave da Anthropic em variável de ambiente (nunca exposta no navegador).
+async function chamarIA(prompt, maxTokens){
+  const r = await fetch('/api/claude', {
+    method:'POST',
+    headers:{'Content-Type':'application/json','Authorization':'Bearer '+(await tokenValido())},
+    body: JSON.stringify({ prompt, max_tokens: maxTokens })
+  });
+  let d = {};
+  try { d = await r.json(); } catch {}
+  if(!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  if(!d.text) throw new Error('resposta vazia da IA');
+  return d.text;
+}
 async function genScript(){
   const area=document.getElementById('scArea').value;
   const etapa=document.getElementById('scEtapa').value;
@@ -3473,13 +3679,7 @@ Diretrizes:
 Retorne APENAS o texto da mensagem, sem explicações, sem aspas, sem cabeçalho.`;
 
   try{
-    const r=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:600,
-        messages:[{role:'user',content:prompt}]})
-    });
-    const d=await r.json();
-    const txt=d.content?.[0]?.text||'Erro ao gerar. Tente novamente.';
+    const txt=await chamarIA(prompt,600);
     out.innerHTML=`<button class="copy-btn" onclick="copyScript(this)">Copiar</button>${escH(txt)}`;
 
     // salva no histório do lead se o nome bater
@@ -3491,9 +3691,9 @@ Retorne APENAS o texto da mensagem, sem explicações, sem aspas, sem cabeçalho
       if(leads[idx].scriptHist.length>10) leads[idx].scriptHist.pop();
       setLeads(leads);
     }
-    addAtiv(`Script etapa ${etapa} gerado para <strong>${nome}</strong> — ${area}`);
+    addAtiv(`Script etapa ${etapa} gerado para <strong>${escH(nome)}</strong> — ${area}`);
   }catch(e){
-    out.innerHTML='<span class="script-placeholder">Erro de conexão. Verifique e tente novamente.</span>';
+    out.innerHTML='<span class="script-placeholder">Não foi possível gerar o script: '+escH(e.message||e)+'</span>';
   }
 }
 
@@ -3513,9 +3713,9 @@ function renderFunil(){
     return `<div class="funil-col">
       <div class="funil-col-hd">${ETAPA_LABEL[e]} <span>${items.length}</span></div>
       ${items.map((l,i)=>`
-        <div class="funil-card" onclick="openPerfilByName('${l.nome}')">
-          <div class="funil-card-name">${l.nome}</div>
-          <div class="funil-card-area">${l.area}</div>
+        <div class="funil-card" onclick="openPerfilById('${l.id}')">
+          <div class="funil-card-name">${escH(l.nome)}</div>
+          <div class="funil-card-area">${escH(l.area)}</div>
         </div>`).join('')}
     </div>`;
   }).join('');
@@ -3545,8 +3745,8 @@ function renderPerfilCards(){
   if(!leads.length){ c.innerHTML='<div class="empty" style="padding:1rem 0">Nenhum lead cadastrado.</div>'; return; }
   c.innerHTML=leads.map((l,i)=>`
     <div class="pf-card ${perfilIdx===i?'sel':''}" onclick="openPerfil(${i})">
-      <div class="pf-name">${l.nome}</div>
-      <div class="pf-area">${l.area}</div>
+      <div class="pf-name">${escH(l.nome)}</div>
+      <div class="pf-area">${escH(l.area)}</div>
       <div class="pf-step">Etapa ${l.etapa||1}: ${ETAPA_LABEL[l.etapa||1]}</div>
     </div>`).join('');
 }
@@ -3570,6 +3770,10 @@ function openPerfil(i){
   document.getElementById('perfilDetail').classList.add('on');
 }
 
+function openPerfilById(id){
+  const i=getLeads().findIndex(l=>l.id===id);
+  if(i>=0){ activateTab('perfil'); openPerfil(i); }
+}
 function openPerfilByName(nome){
   const leads=getLeads();
   const i=leads.findIndex(l=>l.nome===nome);
@@ -3615,31 +3819,26 @@ Forneça:
 Seja direto e prático. Máximo 200 palavras.`;
 
   try{
-    const r=await fetch('https://api.anthropic.com/v1/messages',{
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model:'claude-sonnet-4-6',max_tokens:400,
-        messages:[{role:'user',content:prompt}]})
-    });
-    const d=await r.json();
-    const txt=d.content?.[0]?.text||'Erro ao gerar análise.';
+    const txt=await chamarIA(prompt,400);
     out.innerHTML=`<button class="copy-btn" onclick="copyScript(this)">Copiar</button>${escH(txt)}`;
-    addAtiv(`Análise de perfil gerada para <strong>${l.nome}</strong>`);
-  }catch{
-    out.innerHTML='<span class="script-placeholder">Erro de conexão.</span>';
+    addAtiv(`Análise de perfil gerada para <strong>${escH(l.nome)}</strong>`);
+  }catch(e){
+    out.innerHTML='<span class="script-placeholder">Não foi possível gerar a análise: '+escH(e.message||e)+'</span>';
   }
 }
 
 // ═══════════════════════════════════════════════════════════
 // UTILS
 // ═══════════════════════════════════════════════════════════
-const escH = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+const escH = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
 
 // ═══════════════════════════════════════════════════════════
 // EVENTOS
 // ═══════════════════════════════════════════════════════════
-document.getElementById('btnEnter').onclick = doTeamLogin;
-document.getElementById('pinIn').addEventListener('keydown',e=>{ if(e.key==='Enter') doTeamLogin(); });
-document.getElementById('btnLogout').onclick = logout;
+document.getElementById('btnLogout').onclick = () => logout();
+document.getElementById('btnPwCancel').onclick = closePwModal;
+document.getElementById('btnPwSave').onclick = savePw;
+document.getElementById('mpwC').addEventListener('keydown',e=>{ if(e.key==='Enter') savePw(); });
 document.querySelectorAll('.tbtn').forEach(b=>b.addEventListener('click',()=>activateTab(b.dataset.tab)));
 document.getElementById('filt').addEventListener('change', renderLeads);
 document.getElementById('btnAdd').onclick = openAddLead;
@@ -3832,7 +4031,7 @@ function tutPrev(){ if(tutCur>0) tutGoStep(tutCur-1); }
 document.getElementById('btnTutorial').onclick = openTutorial;
 document.getElementById('btnTutClose').onclick = closeTutorial;
 document.getElementById('modTutorial').addEventListener('click', e=>{ if(e.target===document.getElementById('modTutorial')) closeTutorial(); });
-renderLoginGrid();
+iniciarSessao();
 
 // ═══════════════════════════════════════════════════════════
 // FINANCEIRO — Gestão de Lançamentos (Vinícius)
