@@ -715,6 +715,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .liga{border:1px solid var(--brds);border-radius:10px;padding:14px 18px;font-size:.89rem;color:var(--t2)}.liga summary{cursor:pointer;color:var(--gold-l)}.liga ol{padding-left:20px;margin-top:10px;display:flex;flex-direction:column;gap:12px}.liga a{color:var(--gold)}.liga input{width:300px;max-width:100%}
+.al60{border:1px solid var(--gold);border-radius:10px;padding:14px 18px 6px;background:rgba(201,168,76,.06)}.al60 .mb:last-child{border-bottom:0}.v60{color:var(--gold-l);font-weight:500}.cc60{border-color:var(--gold);background:rgba(201,168,76,.09)}.prot{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;flex-basis:100%;border-top:1px solid var(--brd);padding-top:10px}.prot input{background:var(--d3);border:1px solid var(--brds);border-radius:6px;padding:5px 8px;color:var(--text);font-family:'Lora',serif;font-size:.84rem;color-scheme:dark}
 </style>
 </head>
 <body>
@@ -1692,7 +1693,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
           <option value="Estadual">Estadual</option>
         </select>
       </div>
-      <div class="fld"><label>Etapa</label><select id="ncEtapa"><option value="documentos">Documentos</option><option value="analise">Análise</option><option value="inss">Requerimento no INSS</option><option value="inicial">Elaborando inicial</option><option value="pronto">Pronto para ajuizar</option></select></div>
+      <div class="fld"><label>Etapa</label><select id="ncEtapa"><option value="documentos">Procuração e documentos</option><option value="analise">Análise</option><option value="inss">Administrativo no INSS</option><option value="inicial">Elaborando inicial</option><option value="pronto">Pronto para ajuizar</option></select></div>
       <div class="fld"><label>Link Google Drive</label><input type="url" id="ncDrive" placeholder="https://drive.google.com/..."></div>
     </div>
     <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--t2)"><input type="checkbox" id="ncPasta" checked style="accent-color:var(--gold)"> Criar a pasta deste cliente no Google Drive</label>
@@ -2062,6 +2063,7 @@ function instalar() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sincronizarDrive').timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger('atualizarPlanilha').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('avisar60dias').timeBased().atHour(8).everyDays(1).inTimezone('America/Sao_Paulo').create();
   sincronizarDrive();
   Logger.log('Instalado. O Drive sincroniza a cada 15 min; a planilha, a cada hora.');
 }
@@ -2158,6 +2160,18 @@ function criarPastasPendentes_(raizes) {
     if (ja.hasNext()) f = ja.next();
     else { f = raiz.createFolder(c.nome); SUBPASTAS.forEach(function (s) { f.createFolder(s); }); }
     chamar_('/drive', { acao: 'criada', cliente_id: c.id, id: f.getId(), nome: f.getName(), url: f.getUrl() });
+  });
+}
+
+// Um e-mail por cliente quando o administrativo completa 60 dias do protocolo (vai para os responsáveis)
+function avisar60dias() {
+  chamar_('/drive', { acao: 'alertas' }).alertas.forEach(function (c) {
+    if (!c.emails.length) return;
+    var d = c.protocolo_em.split('-').reverse().join('/');
+    MailApp.sendEmail({ to: c.emails.join(','), name: 'Portal AÇÃOPREV', subject: '60 dias do protocolo no INSS: ' + c.nome,
+      body: 'O requerimento administrativo de ' + c.nome + ' foi protocolado em ' + d + (c.protocolo_num ? ' (nº ' + c.protocolo_num + ')' : '') +
+        ' e completou 60 dias.\n\nConfira a situação no INSS e, se for o caso, prepare a ação judicial.\n\nPortal: https://www.acaoprev.com/portal-colaboradores.html' });
+    chamar_('/drive', { acao: 'avisado', cliente_id: c.id });
   });
 }
 
@@ -4519,7 +4533,7 @@ function preencherUsuario() { const a=$('pav'); a.textContent=cu.initials; a.sty
 // ═══════════════════════════════════════════════════════════
 // ACOMPANHAMENTO: clientes, processos, publicações, Drive
 // ═══════════════════════════════════════════════════════════
-const ETAPAS = [['documentos','Documentos'],['analise','Análise'],['inss','Requerimento no INSS'],['inicial','Elaborando inicial'],['pronto','Pronto para ajuizar'],['ajuizado','Ajuizado'],['encerrado','Encerrado']];
+const ETAPAS = [['documentos','Procuração e documentos'],['analise','Análise'],['inss','Administrativo no INSS'],['inicial','Elaborando inicial'],['pronto','Pronto para ajuizar'],['ajuizado','Ajuizado'],['encerrado','Encerrado']];
 const etapaNome = e => (ETAPAS.find(x=>x[0]===e)||[,'Análise'])[1];
 let processos=[], pubsPend=[], movsRec=[], andUlt={}, pastas=[], syncs={}, pubsOk=[], abaAtual='painel', acompErro='', fichaId=null, fichaAba='and';
 
@@ -4559,7 +4573,7 @@ async function _carregarAcomp() {
 }
 function renderAtual() {
   const pre=clientesAll.filter(c=>ehEtapaPre(c.etapa)), aj=clientesAll.filter(c=>c.etapa==='ajuizado');
-  $('n-andamento').textContent=pre.length||''; $('n-ajuizados').textContent=aj.length||''; $('clientes-badge').textContent=clientesAll.length||'';
+  const v60=lista60().length; $('n-andamento').textContent=v60?v60+' com 60 dias':pre.length||''; $('n-andamento').className='cnt'+(v60?' alerta':''); $('n-ajuizados').textContent=aj.length||''; $('clientes-badge').textContent=clientesAll.length||'';
   $('n-publicacoes').textContent=pubsPend.length||''; $('n-publicacoes').className='cnt'+(pubsPend.length?' alerta':'');
   const sem=pastasSem().length; $('n-drive').textContent=sem||'';
   montarFiltros();
@@ -4573,6 +4587,11 @@ function montarFiltros() {
   const h='<option value="">Todas as matérias</option>'+mats.map(m=>`<option>${escH(m)}</option>`).join(''), e=$('fa-mat'), v=e.value;
   if(e.dataset.h!==h){ e.innerHTML=h; e.dataset.h=h; e.value=v; }
 }
+// Alerta de 60 dias: conta da data do protocolo enquanto o caso estiver no administrativo
+const diasProt = c => c.protocolo_em ? diasDesde(c.protocolo_em+'T12:00:00-03:00') : null;
+const venceu60 = c => c.etapa==='inss' && c.protocolo_em && diasProt(c)>=60;
+const txtProt = c => { const d=diasProt(c); return d===null?'<span class="velho">sem data de protocolo</span>':d>=60?`<b class="v60">${d} dias do protocolo: ajuizar</b>`:`${d} dias do protocolo, faltam ${60-d}`; };
+const lista60 = () => clientesAll.filter(venceu60).sort((a,b)=>a.protocolo_em.localeCompare(b.protocolo_em));
 const clientesDoNumero = n => processos.filter(p=>p.numero===n).map(p=>cliDe(p.cliente_id)).filter(Boolean);
 const pastasSem = () => pastas.filter(p=>!p.cliente_id&&!p.ausente&&!p.ignorar);
 
@@ -4592,6 +4611,7 @@ function renderPainel() {
   $('tab-painel').innerHTML = `<div><h2>Painel do escritório</h2></div>${acompErro?`<p class="velho">Não foi possível carregar os dados: ${escH(acompErro)}</p>`:''}
     ${eu&&eu.papel!=='financeiro'&&!eu.oabs?`<p class="nv-sub">Informe a sua OAB para o portal localizar as suas publicações. <button class="lk" onclick="abrirMeusDados()">Informar OAB</button></p>`:''}
     ${linhaSync()}
+    ${lista60().length?`<section class="al60"><div class="sec-h"><h3>60 dias do protocolo no INSS: hora de ajuizar</h3><span class="cnt">${lista60().length}</span></div>${lista60().map(c=>`<div class="mb"><div><button class="lk" style="color:var(--text);text-decoration:none;font-size:.95rem" onclick="abrirFicha('${c.id}')">${escH(c.nome)}</button><div class="pub-m">Protocolo em ${dtBR(c.protocolo_em+'T12:00:00-03:00')}${c.protocolo_num?', nº '+escH(c.protocolo_num):''} · ${diasProt(c)} dias</div></div>${makeAdvBadges(c.responsavel,24,'.62rem')}<button class="b1" onclick="setEtapa('${c.id}','inicial')">Começar a inicial</button></div>`).join('')}</section>`:''}
     <div class="kpis"><button class="kpi" onclick="activateTab('andamento')"><b>${pre.length}</b><span>clientes em andamento</span></button>
       <button class="kpi" onclick="activateTab('ajuizados')"><b>${aj.length}</b><span>com ação ajuizada</span></button>
       <button class="kpi" onclick="activateTab('publicacoes')"><b>${pubsPend.length}</b><span>publicações a tratar</span></button>
@@ -4609,10 +4629,10 @@ const diasParado = c => { const a=andUlt[c.id]; return Math.min(...[c.etapa_desd
 function renderQuadro() {
   const b=normTxt($('fa-busca').value), r=$('fa-resp').value, m=$('fa-mat').value;
   const l=clientesAll.filter(c=>ehEtapaPre(c.etapa)&&temResp(c,r)&&(!m||c.tipo_beneficio===m)&&(!b||normTxt(c.nome).includes(b)||(c.cpf||'').includes(b)));
-  $('quadro').innerHTML=ETAPAS.slice(0,5).map(([k,n])=>{ const x=l.filter(c=>(c.etapa||'analise')===k).sort((p,q)=>diasParado(q)-diasParado(p));
+  $('quadro').innerHTML=ETAPAS.slice(0,5).map(([k,n])=>{ const x=l.filter(c=>(c.etapa||'analise')===k).sort((p,q)=>venceu60(q)-venceu60(p)||(k==='inss'?(diasProt(q)??-1)-(diasProt(p)??-1):diasParado(q)-diasParado(p)));
     return `<div class="col"><div class="col-h"><span>${n}</span><span class="cnt">${x.length}</span></div>${x.map(c=>{ const a=andUlt[c.id], d=diasParado(c), ps=pastas.find(p=>String(p.cliente_id)===String(c.id)&&!p.ausente);
-      return `<div class="cc" tabindex="0" onclick="abrirFicha('${c.id}')" onkeydown="if(event.key==='Enter')abrirFicha('${c.id}')"><div class="cc-n">${escH(c.nome)}</div><div class="cc-m">${escH(c.tipo_beneficio||'Matéria não informada')}</div>
-        <div class="cc-u">${a?escH(a.texto):'Nenhum andamento registrado.'}</div>
+      return `<div class="cc${venceu60(c)?' cc60':''}" tabindex="0" onclick="abrirFicha('${c.id}')" onkeydown="if(event.key==='Enter')abrirFicha('${c.id}')"><div class="cc-n">${escH(c.nome)}</div><div class="cc-m">${escH(c.tipo_beneficio||'Matéria não informada')}</div>
+        ${k==='inss'?`<div class="cc-m">${txtProt(c)}</div>`:''}<div class="cc-u">${a?escH(a.texto):'Nenhum andamento registrado.'}</div>
         <div class="cc-f"><span>${makeAdvBadges(c.responsavel,22,'.6rem')||'Sem responsável'}</span><span>${ps?ps.arquivos+' docs · ':''}<span class="${d>=30?'velho':''}">${d>=9999?'':d===0?'hoje':d+' d'}</span></span></div></div>`; }).join('')}</div>`; }).join('');
 }
 // ── Ações ajuizadas ───────────────────────────────────────
@@ -4699,8 +4719,12 @@ function abrirFicha(id, aba='and') {
 function cabecalhoFicha() {
   const c=cliDe(fichaId); if(!c) return fecharFicha();
   $('fiNome').textContent=c.nome;
-  $('fiInfo').innerHTML=`<select aria-label="Etapa" onchange="mudarEtapa(this.value)">${ETAPAS.map(([k,n])=>`<option value="${k}"${k===(c.etapa||'analise')?' selected':''}>${n}</option>`).join('')}</select><span>${escH(c.tipo_beneficio||'Matéria não informada')}</span><span>${makeAdvBadges(c.responsavel,24,'.62rem')||'Sem responsável'}</span>${c.cpf?`<span>CPF ${escH(c.cpf)}</span>`:''}${c.nb?`<span>NB ${escH(c.nb)}</span>`:''}${fmtTels(c.whatsapp)}`;
+  $('fiInfo').innerHTML=`<select aria-label="Etapa" onchange="mudarEtapa(this.value)">${ETAPAS.map(([k,n])=>`<option value="${k}"${k===(c.etapa||'analise')?' selected':''}>${n}</option>`).join('')}</select><span>${escH(c.tipo_beneficio||'Matéria não informada')}</span><span>${makeAdvBadges(c.responsavel,24,'.62rem')||'Sem responsável'}</span>${c.cpf?`<span>CPF ${escH(c.cpf)}</span>`:''}${c.nb?`<span>NB ${escH(c.nb)}</span>`:''}${fmtTels(c.whatsapp)}${ehEtapaPre(c.etapa)?`<form class="prot" onsubmit="event.preventDefault();salvarProtocolo()"><label>Protocolo no INSS <input type="date" id="fiProt" max="${new Date(Date.now()-108e5).toISOString().slice(0,10)}" value="${c.protocolo_em||''}"></label><label>Nº <input type="text" id="fiProtN" maxlength="40" value="${escH(c.protocolo_num||'')}"></label><button class="b2">Salvar protocolo</button>${c.etapa==='inss'||c.protocolo_em?`<span>${txtProt(c)}</span>`:''}</form>`:''}`;
 }
+async function salvarProtocolo() {
+  try { await sbFetch(`/rest/v1/clientes?id=eq.${fichaId}`,{method:'PATCH',body:JSON.stringify({protocolo_em:$('fiProt').value||null,protocolo_num:$('fiProtN').value.trim()||null})}); await carregarAcomp(); cabecalhoFicha(); abaFicha(fichaAba); } catch(e){ alert(msgErro(e)); }
+}
+async function setEtapa(id,v) { try { await sbFetch(`/rest/v1/clientes?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({etapa:v})}); await carregarAcomp(); } catch(e){ alert(msgErro(e)); } }
 function fecharFicha() { $('fichaBg').classList.remove('on'); fichaId=null; }
 function editarDaFicha() { const id=fichaId; fecharFicha(); openCliDetalhe(id); }
 async function mudarEtapa(v) {
