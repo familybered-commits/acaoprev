@@ -716,6 +716,11 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .liga{border:1px solid var(--brds);border-radius:10px;padding:14px 18px;font-size:.89rem;color:var(--t2)}.liga summary{cursor:pointer;color:var(--gold-l)}.liga ol{padding-left:20px;margin-top:10px;display:flex;flex-direction:column;gap:12px}.liga a{color:var(--gold)}.liga input{width:300px;max-width:100%}
 .al60{border:1px solid var(--gold);border-radius:10px;padding:14px 18px 6px;background:rgba(201,168,76,.06)}.al60 .mb:last-child{border-bottom:0}.v60{color:var(--gold-l);font-weight:500}.cc60{border-color:var(--gold);background:rgba(201,168,76,.09)}.prot{display:flex;gap:8px 12px;flex-wrap:wrap;align-items:center;flex-basis:100%;border-top:1px solid var(--brd);padding-top:10px}.prot input{background:var(--d3);border:1px solid var(--brds);border-radius:6px;padding:5px 8px;color:var(--text);font-family:'Lora',serif;font-size:.84rem;color-scheme:dark}
+.ogs{margin:0 10px 4px;background:var(--d3);border:1px solid var(--brds);border-radius:6px;padding:6px 8px;color:var(--text);font-family:'Lora',serif;font-size:.84rem}.ogs option{background:var(--d3)}
+.og{display:inline-block;border:1px solid var(--brds);border-radius:4px;padding:0 6px;font-size:.75rem;color:var(--gold-l)}.og-CP888{color:var(--pot-l);border-color:var(--pot-brds)}.og-CARTEIRA{color:var(--t2)}
+.tf{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--brd)}.tf input{accent-color:var(--gold);width:17px;height:17px;margin-top:3px;cursor:pointer}
+.nt{display:flex;gap:8px;flex-wrap:wrap}.nt input[name=t]{flex:1;min-width:200px}.nt input,.nt select,.nv input[type=month],.prot select{background:var(--d3);border:1px solid var(--brds);border-radius:6px;padding:7px 10px;color:var(--text);font-family:'Lora',serif;font-size:.84rem;color-scheme:dark}.tri{align-items:center}
+.quadro.q4{grid-template-columns:repeat(4,minmax(212px,1fr))}@media (max-width:820px){.quadro.q4{grid-template-columns:repeat(4,82vw)}}
 </style>
 </head>
 <body>
@@ -758,10 +763,15 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
 
   <div class="mob"><span id="mobT">Painel</span><button class="b2" onclick="document.querySelector('.side').classList.toggle('on')">Menu</button></div>
   <aside class="side">
+    <label class="side-g" for="origemSel">Mostrar casos de</label>
+    <select id="origemSel" class="ogs" onchange="mudarOrigem(this.value)"><option value="">Todas as origens</option><option value="CP888">CP888</option><option value="ACAOPREV">AÇÃOPREV (próprios)</option><option value="CARTEIRA">Carteira anterior</option><option value="SEM">Sem origem definida</option></select>
     <div class="side-g">Escritório</div>
     <button class="tbtn on" data-tab="painel">Painel</button>
+    <button class="tbtn" data-tab="tarefas">Tarefas <span class="cnt" id="n-tarefas"></span></button>
+    <button class="tbtn" data-tab="cp888">CP888 <span class="cnt" id="n-cp888"></span></button>
     <button class="tbtn" data-tab="andamento">Em andamento <span class="cnt" id="n-andamento"></span></button>
     <button class="tbtn" data-tab="ajuizados">Ações ajuizadas <span class="cnt" id="n-ajuizados"></span></button>
+    <button class="tbtn" data-tab="pareceres">Pareceres e revisões <span class="cnt" id="n-pareceres"></span></button>
     <button class="tbtn" data-tab="publicacoes">Publicações <span class="cnt" id="n-publicacoes"></span></button>
     <button class="tbtn" data-tab="clientes">Base de clientes <span class="cnt" id="clientes-badge"></span></button>
     <button class="tbtn" data-tab="drive">Google Drive <span class="cnt" id="n-drive"></span></button>
@@ -806,6 +816,9 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
     <div class="nv-f"><select id="fp-sit" aria-label="Situação"><option value="pend">A tratar</option><option value="sem">Sem cliente vinculado</option><option value="ok">Já tratadas</option></select><select id="fp-resp" aria-label="Advogado"></select></div>
     <div id="publicacoes"></div>
   </div>
+  <div class="tpane nv" id="tab-tarefas" style="display:none"></div>
+  <div class="tpane nv" id="tab-cp888" style="display:none"></div>
+  <div class="tpane nv" id="tab-pareceres" style="display:none"></div>
   <div class="tpane nv" id="tab-drive" style="display:none"></div>
   <div class="tpane nv" id="tab-equipe" style="display:none"></div>
   <div class="tpane nv" id="tab-potenciais" style="display:none">        <!-- cabeçalho da seção -->
@@ -1340,7 +1353,7 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
   <div class="fi-h">
     <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><h2 id="fiNome"></h2><div style="display:flex;gap:8px"><button class="b2" onclick="editarDaFicha()">Editar cadastro</button><button class="b2" onclick="fecharFicha()">Fechar</button></div></div>
     <div class="fi-l" id="fiInfo"></div>
-    <div class="fi-tabs"><button data-f="and" onclick="abaFicha('and')">Andamentos</button><button data-f="proc" onclick="abaFicha('proc')">Processo</button><button data-f="doc" onclick="abaFicha('doc')">Documentos</button></div>
+    <div class="fi-tabs"><button data-f="and" onclick="abaFicha('and')">Andamentos</button><button data-f="tar" onclick="abaFicha('tar')">Tarefas</button><button data-f="proc" onclick="abaFicha('proc')">Processo</button><button data-f="doc" onclick="abaFicha('doc')">Documentos</button></div>
   </div>
   <div class="fi-b" id="fiCorpo"></div>
 </div></div>
@@ -1352,6 +1365,24 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
   <div class="modal-sub">É por este número que o portal encontra as suas publicações. Se tiver inscrição suplementar, separe por vírgula.</div>
   <div class="merr" id="mdErr"></div>
   <div class="mbtns"><button type="button" class="btn-cancel" onclick="document.getElementById('modMeus').style.display='none'">Cancelar</button><button class="btn-save">Salvar</button></div>
+</form></div>
+<!-- ══ PEDIDO DE ANÁLISE ══ -->
+<div class="overlay" id="modDemanda" style="display:none"><form class="modal" style="max-width:560px" onsubmit="event.preventDefault();salvarDemanda()">
+  <div class="modal-title" id="dmT"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.7rem">
+    <div class="fld" style="grid-column:1/-1"><label for="dmNome">Nome da pessoa</label><input id="dmNome" type="text" maxlength="160" required></div>
+    <div class="fld"><label for="dmTipo">Tipo</label><select id="dmTipo"><option>Parecer</option><option>Revisão</option><option>Concessão</option></select></div>
+    <div class="fld"><label for="dmOrig">Origem</label><select id="dmOrig"><option value="ACAOPREV">AÇÃOPREV</option><option value="CP888">CP888</option></select></div>
+    <div class="fld" style="grid-column:1/-1"><label for="dmAss">O que precisa ser analisado</label><textarea id="dmAss" rows="3" maxlength="2000"></textarea></div>
+    <div class="fld"><label for="dmResp">Quem analisa</label><select id="dmResp"></select></div>
+    <div class="fld"><label for="dmRev">Quem revisa</label><select id="dmRev"></select></div>
+    <div class="fld"><label for="dmPrazo">Prazo</label><input id="dmPrazo" type="date"></div>
+    <div class="fld"><label for="dmEt">Etapa</label><select id="dmEt"></select></div>
+    <div class="fld" style="grid-column:1/-1"><label for="dmPasta">Link da pasta no Drive</label><input id="dmPasta" type="url" placeholder="https://drive.google.com/..."></div>
+    <div class="fld" style="grid-column:1/-1"><label for="dmConc">Conclusão</label><textarea id="dmConc" rows="2" maxlength="2000"></textarea></div>
+  </div>
+  <div class="merr" id="dmErr"></div>
+  <div class="mbtns" style="flex-wrap:wrap"><button type="button" class="btn-cancel" id="dmDel" onclick="excluirDemanda()" style="margin-right:auto">Excluir</button><button type="button" class="btn-cancel" id="dmCli" onclick="demandaVirarCliente()">Cadastrar como cliente</button><button type="button" class="btn-cancel" onclick="document.getElementById('modDemanda').style.display='none'">Cancelar</button><button class="btn-save">Salvar</button></div>
 </form></div>
 
 
@@ -1682,7 +1713,8 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
           <option>BPC/LOAS</option><option>ACP dos Tetos</option><option>Isenção de IR</option><option>Outro</option>
         </select>
       </div>
-      <div class="fld" style="grid-column:1/-1"><label>Advogado(s) responsável(is)</label>
+      <div class="fld" style="grid-column:1/-1"><label>Origem <span style="color:var(--gold)">*</span></label><select id="ncOrigem"><option value="">Selecione...</option><option value="CP888">CP888</option><option value="ACAOPREV">AÇÃOPREV (caso próprio)</option></select><span class="pub-m" style="margin-top:4px">O responsável é definido sozinho, conforme a etapa. Dá para trocar depois na ficha.</span></div>
+      <div class="fld" style="display:none">
         <div id="ncRespBoxes" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--d3);border:1px solid var(--brds);border-radius:6px;padding:8px 10px"></div>
       </div>
       <div class="fld"><label>Nº do processo</label><input type="text" id="ncProc" placeholder="Ex: 5001234-12.2023.4.04.7107"></div>
@@ -1693,10 +1725,10 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
           <option value="Estadual">Estadual</option>
         </select>
       </div>
-      <div class="fld"><label>Etapa</label><select id="ncEtapa"><option value="documentos">Procuração e documentos</option><option value="analise">Análise</option><option value="inss">Administrativo no INSS</option><option value="inicial">Elaborando inicial</option><option value="pronto">Pronto para ajuizar</option></select></div>
+      <div class="fld"><label>Etapa</label><select id="ncEtapa"><option value="documentos">Procuração e documentos</option><option value="analise">Triagem</option><option value="inss">Administrativo no INSS</option><option value="inicial">Elaborando inicial</option><option value="pronto">Pronto para ajuizar</option></select></div>
       <div class="fld"><label>Link Google Drive</label><input type="url" id="ncDrive" placeholder="https://drive.google.com/..."></div>
     </div>
-    <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--t2)"><input type="checkbox" id="ncPasta" checked style="accent-color:var(--gold)"> Criar a pasta deste cliente no Google Drive</label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;color:var(--t2)"><input type="checkbox" id="ncPasta" checked style="accent-color:var(--gold)"> Criar a pasta interna no Google Drive (só o escritório vê)</label>
     <div id="nc-caso-banner" style="display:none;margin-top:.6rem;padding:.6rem .9rem;background:rgba(201,168,76,.12);border:1px solid rgba(201,168,76,.4);border-radius:6px;font-size:.78rem;color:var(--gold);letter-spacing:.02em">
       ⚡ Convertendo caso em cliente — ao cadastrar, o caso será marcado como <strong>Convertido</strong> automaticamente.
     </div>
@@ -2049,9 +2081,11 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
  * cole em script.google.com, execute a função "instalar" uma vez e autorize.
  *
  * O script lê nomes e links dos arquivos (não envia o conteúdo), cria pastas de clientes
- * novos e mantém a planilha-espelho. Ele nunca apaga nem move nada no Drive.
+ * novos na área interna do escritório e mantém a planilha-espelho. Ele nunca apaga nem move nada no Drive.
  */
-var CONFIG = { CAT: '@@CAT@@', OUTRAS: '@@OUTRAS@@', planilha: '', segredo: '@@SEGREDO@@' };
+var CONFIG = { raiz: '@@RAIZ@@', segredo: '@@SEGREDO@@' };   // raiz = pasta PREV CP888
+var AREA_INTERNA = 'AÇÃOPREV ESCRITÓRIO';
+var SUBAREAS = { INT_CP888: 'Clientes CP888', INT_PROPRIOS: 'Clientes próprios', INT_PARECERES: 'Pareceres e revisões' };
 var PORTAL = 'https://vzbqclzgfpcivmzzmiqc.supabase.co/functions/v1/portal-sync';
 var NOME_PLANILHA = 'AÇÃOPREV - Banco de dados (espelho do portal)';
 var LIMITE_MS = 40 * 1000;   // conta Google gratuita: 90 min de execução automática por dia no total
@@ -2063,13 +2097,12 @@ function instalar() {
   ScriptApp.getProjectTriggers().forEach(function (t) { ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('sincronizarDrive').timeBased().everyMinutes(15).create();
   ScriptApp.newTrigger('atualizarPlanilha').timeBased().everyHours(1).create();
-  ScriptApp.newTrigger('avisar60dias').timeBased().atHour(8).everyDays(1).inTimezone('America/Sao_Paulo').create();
   sincronizarDrive();
   Logger.log('Instalado. O Drive sincroniza a cada 15 min; a planilha, a cada hora.');
 }
 
 function conf_() {
-  if (!CONFIG.CAT || !CONFIG.OUTRAS || CONFIG.segredo.length < 40) throw new Error('Copie o script de novo pela tela Google Drive do portal.');
+  if (!CONFIG.raiz || CONFIG.segredo.length < 40) throw new Error('Copie o script de novo pela tela Google Drive do portal.');
   return CONFIG;
 }
 
@@ -2085,11 +2118,11 @@ function sincronizarDrive() {
   if (!trava.tryLock(1000)) return;
   var inicio = Date.now();
   try {
-    var raizes = { CAT: DriveApp.getFolderById(conf_().CAT), OUTRAS: DriveApp.getFolderById(conf_().OUTRAS) };
+    var raizes = raizes_();
     criarPastasPendentes_(raizes);
 
     var pastas = [];
-    ['CAT', 'OUTRAS'].forEach(function (grupo) {
+    ['CAT', 'OUTRAS', 'INT_CP888', 'INT_PROPRIOS', 'INT_PARECERES'].forEach(function (grupo) {
       var it = raizes[grupo].getFolders();
       while (it.hasNext()) {
         var f = it.next();
@@ -2097,6 +2130,7 @@ function sincronizarDrive() {
       }
     });
     chamar_('/drive', { acao: 'pastas', completo: true, pastas: pastas });
+    enviarEmails_();
 
     var props = PropertiesService.getScriptProperties();
     var porId = {}; pastas.forEach(function (p) { porId[p.id] = true; });
@@ -2154,25 +2188,39 @@ function listar_(pasta, caminho, saida, nivel) {
 }
 
 function criarPastasPendentes_(raizes) {
-  chamar_('/drive', { acao: 'pendentes' }).clientes.forEach(function (c) {
-    var raiz = raizes[c.tipo_beneficio === 'Auxílio-Acidente' ? 'CAT' : 'OUTRAS'], f;
-    var ja = raiz.getFoldersByName(c.nome);                 // reaproveita a pasta se já existir uma com o mesmo nome
+  chamar_('/drive', { acao: 'pendentes', versao: 2 }).clientes.forEach(function (c) {
+    var raiz = raizes[c.grupo], ja = raiz.getFoldersByName(c.nome), f;   // reaproveita se já existir com o mesmo nome
     if (ja.hasNext()) f = ja.next();
     else { f = raiz.createFolder(c.nome); SUBPASTAS.forEach(function (s) { f.createFolder(s); }); }
-    chamar_('/drive', { acao: 'criada', cliente_id: c.id, id: f.getId(), nome: f.getName(), url: f.getUrl() });
+    chamar_('/drive', { acao: 'criada', cliente_id: c.id, grupo: c.grupo, id: f.getId(), nome: f.getName(), url: f.getUrl() });
   });
 }
 
-// Um e-mail por cliente quando o administrativo completa 60 dias do protocolo (vai para os responsáveis)
-function avisar60dias() {
-  chamar_('/drive', { acao: 'alertas' }).alertas.forEach(function (c) {
-    if (!c.emails.length) return;
-    var d = c.protocolo_em.split('-').reverse().join('/');
-    MailApp.sendEmail({ to: c.emails.join(','), name: 'Portal AÇÃOPREV', subject: '60 dias do protocolo no INSS: ' + c.nome,
-      body: 'O requerimento administrativo de ' + c.nome + ' foi protocolado em ' + d + (c.protocolo_num ? ' (nº ' + c.protocolo_num + ')' : '') +
-        ' e completou 60 dias.\n\nConfira a situação no INSS e, se for o caso, prepare a ação judicial.\n\nPortal: https://www.acaoprev.com/portal-colaboradores.html' });
-    chamar_('/drive', { acao: 'avisado', cliente_id: c.id });
+// O portal decide quais avisos enviar (60 dias do protocolo; pasta nova da CP888)
+function enviarEmails_() {
+  chamar_('/drive', { acao: 'emails' }).emails.forEach(function (m) {
+    MailApp.sendEmail({ to: m.para.join(','), name: 'Portal AÇÃOPREV', subject: m.assunto, body: m.corpo });
+    chamar_('/drive', { acao: 'enviado', id: m.id });
   });
+}
+
+// Pastas de entrada (dentro da PREV CP888) e área interna do escritório (criada na 1ª vez, no Meu Drive)
+function raizes_() {
+  var r = {}, it = DriveApp.getFolderById(CONFIG.raiz).getFolders();
+  while (it.hasNext()) {
+    var f = it.next(), n = f.getName().toUpperCase();
+    if (n.indexOf('OUTRAS') >= 0) r.OUTRAS = f; else if (/\bCAT\b/.test(n)) r.CAT = f;
+  }
+  if (!r.CAT || !r.OUTRAS) throw new Error('Não achei "Clientes CAT" e "Clientes Outras Matérias" dentro da pasta PREV CP888.');
+  var interna = pastaGuardada_('AREA', function () { return DriveApp.createFolder(AREA_INTERNA); });
+  Object.keys(SUBAREAS).forEach(function (k) { r[k] = pastaGuardada_(k, function () { return interna.createFolder(SUBAREAS[k]); }); });
+  r.interna = interna;
+  return r;
+}
+function pastaGuardada_(chave, criar) {
+  var p = PropertiesService.getScriptProperties(), id = p.getProperty(chave);
+  if (id) { try { var f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (e) {} }
+  var nova = criar(); p.setProperty(chave, nova.getId()); return nova;
 }
 
 function atualizarPlanilha() {
@@ -2180,19 +2228,14 @@ function atualizarPlanilha() {
   if (id) { try { if (!DriveApp.getFileById(id).isTrashed()) ss = SpreadsheetApp.openById(id); } catch (e) {} }
   if (!ss) {
     ss = SpreadsheetApp.create(NOME_PLANILHA);
-    if (conf_().planilha) DriveApp.getFileById(ss.getId()).moveTo(DriveApp.getFolderById(conf_().planilha));
+    DriveApp.getFileById(ss.getId()).moveTo(raizes_().interna);
     props.setProperty('PLANILHA', ss.getId());
   }
-  var d = chamar_('/drive', { acao: 'espelho' }), nomes = {};
-  d.clientes.forEach(function (c) { nomes[c.id] = c.nome; });
-  ['processos', 'andamentos'].forEach(function (k) {
-    d[k] = d[k].map(function (x) { var o = { cliente: nomes[x.cliente_id] || '' }; for (var c in x) if (c !== 'cliente_id') o[c] = x[c]; return o; });
-  });
-  [['Clientes', d.clientes], ['Processos', d.processos], ['Andamentos', d.andamentos], ['Publicações', d.publicacoes]].forEach(function (par) {
+  chamar_('/drive', { acao: 'espelho' }).abas.forEach(function (par) {
     var aba = ss.getSheetByName(par[0]) || ss.insertSheet(par[0]), linhas = par[1];
     aba.clearContents();
     if (!linhas.length) return;
-    var cols = Object.keys(linhas[0]).filter(function (c) { return c !== 'id'; });
+    var cols = Object.keys(linhas[0]);
     var m = [cols].concat(linhas.map(function (l) { return cols.map(function (c) { return celula_(l[c]); }); }));
     aba.getRange(1, 1, m.length, cols.length).setNumberFormat('@').setValues(m);
     aba.getRange(1, 1, 1, cols.length).setFontWeight('bold');
@@ -2829,7 +2872,7 @@ function renderClientes() {
   const filtResp   = document.getElementById('cli-filt-resp')?.value  || '';
   const filtTipo   = document.getElementById('cli-filt-tipo')?.value  || '';
   const busca      = (document.getElementById('cli-busca')?.value || '').toLowerCase();
-  let lista = clientesAll.filter(c =>
+  let lista = cliV().filter(c =>
     (!filtStatus || c.status === filtStatus) &&
     (!filtResp   || (c.responsavel||'').split(',').includes(filtResp)) &&
     (!filtTipo   || c.tipo_beneficio === filtTipo) &&
@@ -3008,7 +3051,7 @@ function openAddCliente() {
   ['ncNome','ncCpf','ncEmail','ncCidade','ncDrive','ncProc','ncJuris'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   ['ncNasc','ncUf','ncTipo'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   renderTelRows('ncTelBlk',[]);
-  document.getElementById('ncEtapa').value='documentos'; document.getElementById('ncPasta').checked=true;
+  document.getElementById('ncEtapa').value='documentos'; document.getElementById('ncOrigem').value=''; entradaPasta=null; document.getElementById('ncPasta').checked=true;
   clearCheckedResps('ncRespBoxes');
   document.getElementById('nc-err').textContent='';
   // Esconde banner de conversão
@@ -3025,6 +3068,7 @@ function closeAddCliente() {
 async function saveAddCliente() {
   const nome = document.getElementById('ncNome').value.trim();
   if(!nome){ document.getElementById('nc-err').textContent='Nome é obrigatório.'; return; }
+  if(!document.getElementById('ncOrigem').value){ document.getElementById('nc-err').textContent='Escolha a origem: CP888 ou AÇÃOPREV.'; return; }
   const body = {
     nome,
     cpf: document.getElementById('ncCpf').value.trim()||null,
@@ -3036,7 +3080,8 @@ async function saveAddCliente() {
     tipo_beneficio: document.getElementById('ncTipo').value||null,
     numero_processo: document.getElementById('ncProc').value.trim()||null,
     jurisdicao: document.getElementById('ncJuris').value||null,
-    responsavel: getCheckedResps('ncRespBoxes'),
+    origem: document.getElementById('ncOrigem').value,
+    ...(entradaPasta ? { entrada_em: entradaPasta } : {}),
     drive_link: document.getElementById('ncDrive').value.trim()||null,
     status: 'ativo',
     criar_pasta: document.getElementById('ncPasta').checked && !document.getElementById('ncDrive').value.trim(),
@@ -3601,8 +3646,8 @@ async function logout(silencioso){
   leadsAll=[]; ativAll=[]; potenciaisAll=[]; finAll=[]; casosAll=[]; clientesAll=[]; finData=[];
   document.getElementById('s-portal').classList.remove('on');
   document.getElementById('s-login').classList.add('on');
-  fecharFicha(); processos=[];pubsPend=[];movsRec=[];pubsOk=[];andUlt={};pastas=[];equipe=[];eu=null;
-  ['tab-painel','quadro','ajuizados','publicacoes','tab-drive','tab-equipe','clientesGrid','casosGrid','arquivoGrid','potGrid','leadsList','finTbody','fiCorpo','fiNome','fiInfo','cliDetNome','cliDetMeta','funilCols','perfilCards','atividList','mcdMeta','mcdRelato'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
+  fecharFicha(); processos=[];pubsPend=[];movsRec=[];pubsOk=[];andUlt={};pastas=[];equipe=[];eu=null;tarefas=[];demandas=[];cfg={};tarefaDe=null;
+  ['tab-painel','quadro','ajuizados','publicacoes','tab-drive','tab-equipe','tab-tarefas','tab-cp888','tab-pareceres','clientesGrid','casosGrid','arquivoGrid','potGrid','leadsList','finTbody','fiCorpo','fiNome','fiInfo','cliDetNome','cliDetMeta','funilCols','perfilCards','atividList','mcdMeta','mcdRelato'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
   document.querySelectorAll('.overlay').forEach(o=>o.style.display='none');
   document.getElementById('pinIn').value=''; document.getElementById('perr').textContent='';
   telaLogin('ent');
@@ -4533,8 +4578,14 @@ function preencherUsuario() { const a=$('pav'); a.textContent=cu.initials; a.sty
 // ═══════════════════════════════════════════════════════════
 // ACOMPANHAMENTO: clientes, processos, publicações, Drive
 // ═══════════════════════════════════════════════════════════
-const ETAPAS = [['documentos','Procuração e documentos'],['analise','Análise'],['inss','Administrativo no INSS'],['inicial','Elaborando inicial'],['pronto','Pronto para ajuizar'],['ajuizado','Ajuizado'],['encerrado','Encerrado']];
-const etapaNome = e => (ETAPAS.find(x=>x[0]===e)||[,'Análise'])[1];
+const ETAPAS = [['documentos','Procuração e documentos'],['analise','Triagem'],['inss','Administrativo no INSS'],['inicial','Elaborando inicial'],['pronto','Pronto para ajuizar'],['ajuizado','Ajuizado'],['encerrado','Encerrado']];
+const etapaNome = e => (ETAPAS.find(x=>x[0]===e)||[,'Triagem'])[1];
+const ORIGENS={CP888:'CP888',ACAOPREV:'AÇÃOPREV',CARTEIRA:'Carteira anterior'};
+let origemF='';
+try { origemF=sessionStorage.getItem('origemF')||''; } catch {}
+const cliV = () => origemF ? clientesAll.filter(c=>origemF==='SEM'?!c.origem:c.origem===origemF) : clientesAll;
+function mudarOrigem(v) { origemF=v; try { sessionStorage.setItem('origemF',v); } catch {} renderAtual(); }
+let tarefas=[], demandas=[], cfg={};
 let processos=[], pubsPend=[], movsRec=[], andUlt={}, pastas=[], syncs={}, pubsOk=[], abaAtual='painel', acompErro='', fichaId=null, fichaAba='and';
 
 const normTxt = s => String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
@@ -4560,11 +4611,13 @@ function carregarAcomp() {
 }
 async function _carregarAcomp() {
   try {
-    const [cli, pr, pend, rec, ands, pas, sy, eq] = await Promise.all([
+    const [cli, pr, pend, rec, ands, pas, sy, eq, tar, dem, cf] = await Promise.all([
       sbTudo('clientes?order=created_at.desc,id'), sbTudo('processos?order=ultima_mov_em.desc.nullslast,id'),
       sbTudo('movimentos?fonte=eq.djen&tratado_em=is.null&order=data.desc,id', 3000), sbFetch('/rest/v1/movimentos?order=data.desc,id&limit=30'),
       sbTudo('andamentos?select=cliente_id,texto,criado_em,autor&automatico=is.false&order=criado_em.desc,id'),
-      sbTudo('drive_pastas?order=nome,id'), sbFetch('/rest/v1/sincronizacoes?select=*'), sbFetch('/rest/v1/equipe?select=*&order=criado_em')]);
+      sbTudo('drive_pastas?order=nome,id'), sbFetch('/rest/v1/sincronizacoes?select=*'), sbFetch('/rest/v1/equipe?select=*&order=criado_em'),
+      sbTudo('tarefas?concluida_em=is.null&order=prazo.asc.nullslast,criada_em,id'), sbTudo('demandas?order=prazo.asc.nullslast,criado_em,id'), sbFetch('/rest/v1/config?select=*')]);
+    tarefas=tar; demandas=dem; cfg={}; (cf||[]).forEach(x=>cfg[x.chave]=x.valor);
     clientesAll=cli; processos=pr; pubsPend=pend; movsRec=rec||[]; pastas=pas; equipe=eq||equipe; montarUsers();
     andUlt={}; ands.forEach(a=>{ if(!andUlt[a.cliente_id]) andUlt[a.cliente_id]=a; });
     syncs={}; (sy||[]).forEach(s=>syncs[s.fonte]=s); acompErro='';
@@ -4572,12 +4625,16 @@ async function _carregarAcomp() {
   if (cu) renderAtual();
 }
 function renderAtual() {
-  const pre=clientesAll.filter(c=>ehEtapaPre(c.etapa)), aj=clientesAll.filter(c=>c.etapa==='ajuizado');
-  const v60=lista60().length; $('n-andamento').textContent=v60?v60+' com 60 dias':pre.length||''; $('n-andamento').className='cnt'+(v60?' alerta':''); $('n-ajuizados').textContent=aj.length||''; $('clientes-badge').textContent=clientesAll.length||'';
+  const pre=cliV().filter(c=>ehEtapaPre(c.etapa)), aj=cliV().filter(c=>c.etapa==='ajuizado');
+  const v60=lista60().length; $('n-andamento').textContent=v60?v60+' com 60 dias':pre.length||''; $('n-andamento').className='cnt'+(v60?' alerta':''); $('n-ajuizados').textContent=aj.length||''; $('clientes-badge').textContent=cliV().length||'';
+  const mt=minhasTarefas(), atr=mt.filter(t=>t.prazo&&t.prazo<=hojeISO()).length; $('n-tarefas').textContent=mt.length||''; $('n-tarefas').className='cnt'+(atr?' alerta':'');
+  const tri=clientesAll.filter(emTriagem).length+pastasSem().filter(p=>p.grupo!=='INT_CP888'&&p.grupo!=='INT_PROPRIOS').length; $('n-cp888').textContent=tri||''; $('n-cp888').className='cnt'+(tri?' alerta':'');
+  const da=demandas.filter(d=>demAberta(d)).length; $('n-pareceres').textContent=da||'';
+  $('origemSel').value=origemF;
   $('n-publicacoes').textContent=pubsPend.length||''; $('n-publicacoes').className='cnt'+(pubsPend.length?' alerta':'');
   const sem=pastasSem().length; $('n-drive').textContent=sem||'';
   montarFiltros();
-  ({ painel:renderPainel, andamento:renderQuadro, ajuizados:renderAjuizados, publicacoes:renderPublicacoes, drive:renderDrive, equipe:renderEquipe, clientes:renderClientes }[abaAtual]||(()=>{}))();
+  ({ tarefas:renderTarefas, cp888:renderCP888, pareceres:renderPareceres, painel:renderPainel, andamento:renderQuadro, ajuizados:renderAjuizados, publicacoes:renderPublicacoes, drive:renderDrive, equipe:renderEquipe, clientes:renderClientes }[abaAtual]||(()=>{}))();
   if (abaAtual!=='equipe' && eu && eu.papel==='admin') { const p=equipe.filter(m=>m.status==='pendente').length; $('n-equipe').textContent=p||''; $('n-equipe').className='cnt'+(p?' alerta':''); }
 }
 function montarFiltros() {
@@ -4591,9 +4648,9 @@ function montarFiltros() {
 const diasProt = c => c.protocolo_em ? diasDesde(c.protocolo_em+'T12:00:00-03:00') : null;
 const venceu60 = c => c.etapa==='inss' && c.protocolo_em && diasProt(c)>=60;
 const txtProt = c => { const d=diasProt(c); return d===null?'<span class="velho">sem data de protocolo</span>':d>=60?`<b class="v60">${d} dias do protocolo: ajuizar</b>`:`${d} dias do protocolo, faltam ${60-d}`; };
-const lista60 = () => clientesAll.filter(venceu60).sort((a,b)=>a.protocolo_em.localeCompare(b.protocolo_em));
+const lista60 = () => cliV().filter(venceu60).sort((a,b)=>a.protocolo_em.localeCompare(b.protocolo_em));
 const clientesDoNumero = n => processos.filter(p=>p.numero===n).map(p=>cliDe(p.cliente_id)).filter(Boolean);
-const pastasSem = () => pastas.filter(p=>!p.cliente_id&&!p.ausente&&!p.ignorar);
+const pastasSem = () => pastas.filter(p=>!p.cliente_id&&!p.ausente&&!p.ignorar&&p.grupo!=='INT_PARECERES');
 
 // ── Painel ────────────────────────────────────────────────
 function linhaSync() {
@@ -4604,7 +4661,7 @@ function linhaSync() {
   return `<div class="sync">${um('drive','Google Drive',60)}${um('djen','Publicações (DJEN)',720)}${syncs.datajud?um('datajud','Movimentos (DataJud)',720):''}<button class="b2" data-sync style="margin-left:auto" onclick="atualizarTribunais(this)">Consultar tribunais agora</button></div>`;
 }
 function renderPainel() {
-  const pre=clientesAll.filter(c=>ehEtapaPre(c.etapa)), aj=clientesAll.filter(c=>c.etapa==='ajuizado');
+  const pre=cliV().filter(c=>ehEtapaPre(c.etapa)), aj=cliV().filter(c=>c.etapa==='ajuizado');
   const parados=pre.filter(c=>diasParado(c)>=30).length;
   const cont=ETAPAS.slice(0,5).map(([k,n])=>[k,n,pre.filter(c=>(c.etapa||'analise')===k).length]), mx=Math.max(1,...cont.map(c=>c[2]));
   const minhas=pubsPend.filter(p=>String(p.oab_de||'').split(',').includes(meuColab)), outras=pubsPend.filter(p=>!minhas.includes(p));
@@ -4612,6 +4669,7 @@ function renderPainel() {
     ${eu&&eu.papel!=='financeiro'&&!eu.oabs?`<p class="nv-sub">Informe a sua OAB para o portal localizar as suas publicações. <button class="lk" onclick="abrirMeusDados()">Informar OAB</button></p>`:''}
     ${linhaSync()}
     ${lista60().length?`<section class="al60"><div class="sec-h"><h3>60 dias do protocolo no INSS: hora de ajuizar</h3><span class="cnt">${lista60().length}</span></div>${lista60().map(c=>`<div class="mb"><div><button class="lk" style="color:var(--text);text-decoration:none;font-size:.95rem" onclick="abrirFicha('${c.id}')">${escH(c.nome)}</button><div class="pub-m">Protocolo em ${dtBR(c.protocolo_em+'T12:00:00-03:00')}${c.protocolo_num?', nº '+escH(c.protocolo_num):''} · ${diasProt(c)} dias</div></div>${makeAdvBadges(c.responsavel,24,'.62rem')}<button class="b1" onclick="setEtapa('${c.id}','inicial')">Começar a inicial</button></div>`).join('')}</section>`:''}
+    ${minhasTarefas().length?`<section><div class="sec-h"><h3>Suas próximas tarefas</h3><button class="lk" onclick="activateTab('tarefas')">Ver todas</button></div>${minhasTarefas().slice(0,4).map(t=>htmlTarefa(t)).join('')}</section>`:''}
     <div class="kpis"><button class="kpi" onclick="activateTab('andamento')"><b>${pre.length}</b><span>clientes em andamento</span></button>
       <button class="kpi" onclick="activateTab('ajuizados')"><b>${aj.length}</b><span>com ação ajuizada</span></button>
       <button class="kpi" onclick="activateTab('publicacoes')"><b>${pubsPend.length}</b><span>publicações a tratar</span></button>
@@ -4628,17 +4686,17 @@ const diasParado = c => { const a=andUlt[c.id]; return Math.min(...[c.etapa_desd
 // ── Em andamento (quadro) ─────────────────────────────────
 function renderQuadro() {
   const b=normTxt($('fa-busca').value), r=$('fa-resp').value, m=$('fa-mat').value;
-  const l=clientesAll.filter(c=>ehEtapaPre(c.etapa)&&temResp(c,r)&&(!m||c.tipo_beneficio===m)&&(!b||normTxt(c.nome).includes(b)||(c.cpf||'').includes(b)));
+  const l=cliV().filter(c=>ehEtapaPre(c.etapa)&&temResp(c,r)&&(!m||c.tipo_beneficio===m)&&(!b||normTxt(c.nome).includes(b)||(c.cpf||'').includes(b)));
   $('quadro').innerHTML=ETAPAS.slice(0,5).map(([k,n])=>{ const x=l.filter(c=>(c.etapa||'analise')===k).sort((p,q)=>venceu60(q)-venceu60(p)||(k==='inss'?(diasProt(q)??-1)-(diasProt(p)??-1):diasParado(q)-diasParado(p)));
-    return `<div class="col"><div class="col-h"><span>${n}</span><span class="cnt">${x.length}</span></div>${x.map(c=>{ const a=andUlt[c.id], d=diasParado(c), ps=pastas.find(p=>String(p.cliente_id)===String(c.id)&&!p.ausente);
-      return `<div class="cc${venceu60(c)?' cc60':''}" tabindex="0" onclick="abrirFicha('${c.id}')" onkeydown="if(event.key==='Enter')abrirFicha('${c.id}')"><div class="cc-n">${escH(c.nome)}</div><div class="cc-m">${escH(c.tipo_beneficio||'Matéria não informada')}</div>
+    return `<div class="col"><div class="col-h"><span>${n}</span><span class="cnt">${x.length}</span></div>${x.map(c=>{ const a=andUlt[c.id], d=diasParado(c), ps={arquivos:pastas.filter(p=>String(p.cliente_id)===String(c.id)&&!p.ausente).reduce((n,p)=>n+p.arquivos,0)};
+      return `<div class="cc${venceu60(c)?' cc60':''}" tabindex="0" onclick="abrirFicha('${c.id}')" onkeydown="if(event.key==='Enter')abrirFicha('${c.id}')"><div class="cc-n">${escH(c.nome)}</div><div class="cc-m">${c.origem?`<span class="og og-${c.origem}">${ORIGENS[c.origem]}</span> `:'<span class="velho">Sem origem</span> · '}${escH(c.tipo_beneficio||'Matéria não informada')}</div>${emTriagem(c)?`<div class="cc-m">${txt48(c.entrada_em)}</div>`:''}
         ${k==='inss'?`<div class="cc-m">${txtProt(c)}</div>`:''}<div class="cc-u">${a?escH(a.texto):'Nenhum andamento registrado.'}</div>
-        <div class="cc-f"><span>${makeAdvBadges(c.responsavel,22,'.6rem')||'Sem responsável'}</span><span>${ps?ps.arquivos+' docs · ':''}<span class="${d>=30?'velho':''}">${d>=9999?'':d===0?'hoje':d+' d'}</span></span></div></div>`; }).join('')}</div>`; }).join('');
+        <div class="cc-f"><span>${makeAdvBadges(c.responsavel,22,'.6rem')||'Sem responsável'}</span><span>${ps.arquivos?ps.arquivos+' docs · ':''}<span class="${d>=30?'velho':''}">${d>=9999?'':d===0?'hoje':d+' d'}</span></span></div></div>`; }).join('')}</div>`; }).join('');
 }
 // ── Ações ajuizadas ───────────────────────────────────────
 function renderAjuizados() {
   const b=normTxt($('fj-busca').value), bn=b.replace(/\D/g,''), r=$('fj-resp').value, j=$('fj-just').value, o=$('fj-ord').value;
-  let l=[]; clientesAll.filter(c=>c.etapa==='ajuizado').forEach(c=>{ const ps=processos.filter(p=>String(p.cliente_id)===String(c.id)); (ps.length?ps:[null]).forEach(p=>l.push({c,p})); });
+  let l=[]; cliV().filter(c=>c.etapa==='ajuizado').forEach(c=>{ const ps=processos.filter(p=>String(p.cliente_id)===String(c.id)); (ps.length?ps:[null]).forEach(p=>l.push({c,p})); });
   l=l.filter(({c,p})=>temResp(c,r)&&(!j||(p?p.numero[13]===j:(j==='8'?c.jurisdicao==='Estadual':c.jurisdicao==='Federal')))&&(!b||normTxt(c.nome).includes(b)||(c.cpf||'').includes(b)||(bn.length>3&&p&&p.numero.includes(bn))));
   const t=x=>x.p&&x.p.ultima_mov_em?Date.parse(x.p.ultima_mov_em):null;
   l.sort((x,y)=>o==='nome'?x.c.nome.localeCompare(y.c.nome,'pt-BR'):(t(x)===null)-(t(y)===null)||(o==='ant'?t(x)-t(y):t(y)-t(x)));
@@ -4689,28 +4747,26 @@ async function atualizarTribunais(btn, numero) {
 }
 // ── Google Drive ──────────────────────────────────────────
 function renderDrive() {
-  const s=syncs.drive, sem=pastasSem(), aus=pastas.filter(p=>p.ausente&&p.cliente_id), semPasta=clientesAll.filter(c=>c.etapa!=='encerrado'&&!urlOk(c.drive_link));
+  const s=syncs.drive, sem=pastasSem(), aus=pastas.filter(p=>p.ausente&&p.cliente_id), semPasta=clientesAll.filter(c=>c.etapa!=='encerrado'&&!urlOk(c.pasta_interna)&&(ehEtapaPre(c.etapa)&&!emTriagem(c)||!urlOk(c.drive_link)));
   $('tab-drive').innerHTML=`<div><h2>Google Drive</h2><p class="nv-sub">${s&&s.ultima_ok?`Sincronizado ${haTempo(s.ultima_ok)}. ${escH(s.resumo||'')}.`:'A sincronização ainda não foi ligada.'}${s&&s.erro?` <span class="velho">Última falha: ${escH(s.erro)}</span>`:''}</p></div>
-    ${eu&&eu.papel==='admin'?`<details class="liga"${s&&s.ultima_ok?'':' open'}><summary>Ligar o Google Drive</summary><ol><li>Cole o link das duas pastas:<div class="nv-f" style="margin:8px 0"><input type="text" id="lgCat" placeholder="Link da pasta Clientes CAT" aria-label="Link da pasta Clientes CAT" value="${escH(ligaCat)}" oninput="ligaCat=this.value"><input type="text" id="lgOut" placeholder="Link da pasta Clientes outras matérias" aria-label="Link da pasta Clientes outras matérias" value="${escH(ligaOut)}" oninput="ligaOut=this.value"></div></li><li><button class="b1" onclick="copiarScript(this)">Copiar script</button> <span class="pub-m">Ele leva um código secreto. Não envie a ninguém.</span></li><li>Na conta Google do escritório, abra <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener">um novo projeto do Apps Script</a>, apague o que houver e cole.</li><li>Salve, escolha a função <b>instalar</b>, clique em Executar e autorize.</li></ol></details>`:''}
+    ${eu&&eu.papel==='admin'?`<details class="liga"${s&&s.ultima_ok?'':' open'}><summary>Ligar o Google Drive</summary><ol><li>Confira o link da pasta PREV CP888:<div class="nv-f" style="margin:8px 0"><input type="text" id="lgRaiz" aria-label="Link da pasta PREV CP888" value="${escH(ligaRaiz??(cfg.pasta_prev?'https://drive.google.com/drive/folders/'+cfg.pasta_prev:''))}" oninput="ligaRaiz=this.value"></div></li><li><button class="b1" onclick="copiarScript(this)">Copiar script</button> <span class="pub-m">Ele leva um código secreto. Não envie a ninguém.</span></li><li>Na conta Google do escritório, abra o <a href="https://script.google.com/home" target="_blank" rel="noopener">Apps Script</a>. Se já houver um projeto do portal, use o mesmo: apague tudo e cole.</li><li>Salve, escolha a função <b>instalar</b>, clique em Executar e autorize.</li></ol></details>`:''}
     <section><div class="sec-h"><h3>Pastas sem cliente vinculado</h3><span class="cnt">${sem.length}</span></div>
-    ${sem.slice(0,100).map(p=>`<div class="mb"><div><a class="pub-n" style="text-decoration:none" href="${escH(urlOk(p.url))}" target="_blank" rel="noopener">${escH(p.nome)}</a><div class="pub-m">${p.grupo==='CAT'?'Clientes CAT · ':p.grupo==='OUTRAS'?'Outras matérias · ':''}${p.arquivos} arquivos</div></div><select aria-label="Vincular" onchange="vincularPasta('${p.id}',this.value)"><option value="">Vincular a um cliente</option>${optClientes()}</select><button class="b2" onclick="clienteDaPasta('${p.id}')">Cadastrar cliente</button><button class="lk" onclick="ignorarPasta('${p.id}')">Não é cliente</button></div>`).join('')||'<p class="vz">Nenhuma pasta pendente.</p>'}</section>
+    ${sem.slice(0,100).map(p=>`<div class="mb"><div><a class="pub-n" style="text-decoration:none" href="${escH(urlOk(p.url))}" target="_blank" rel="noopener">${escH(p.nome)}</a><div class="pub-m">${p.grupo==='CAT'?'Clientes CAT · ':p.grupo==='OUTRAS'?'Outras matérias · ':p.grupo?'Área interna · ':''}${p.arquivos} arquivos</div></div><select aria-label="Vincular" onchange="vincularPasta('${p.id}',this.value)"><option value="">Vincular a um cliente</option>${optClientes()}</select><button class="b2" onclick="clienteDaPasta('${p.id}')">Cadastrar cliente</button><button class="lk" onclick="ignorarPasta('${p.id}')">Não é cliente</button></div>`).join('')||'<p class="vz">Nenhuma pasta pendente.</p>'}</section>
     ${aus.length?`<section><div class="sec-h"><h3>Pastas que saíram do Drive</h3></div>${aus.map(p=>`<div class="mb"><div class="pub-n">${escH(p.nome)}<div class="pub-m">Cliente: ${escH((cliDe(p.cliente_id)||{}).nome||'')}</div></div></div>`).join('')}</section>`:''}
     <section><div class="sec-h"><h3>Clientes sem pasta</h3><span class="cnt">${semPasta.length}</span></div>
     ${semPasta.slice(0,100).map(c=>`<div class="mb"><div class="pub-n">${escH(c.nome)}</div>${c.criar_pasta?'<span class="pub-m">Pasta será criada na próxima sincronização</span>':`<button class="b2" onclick="pedirPasta('${c.id}')">Criar pasta no Drive</button>`}</div>`).join('')||'<p class="vz">Todos os clientes ativos têm pasta.</p>'}</section>`;
 }
-let ligaCat='', ligaOut='';
+let ligaRaiz=null, entradaPasta=null;
 const idPasta = t => { const m=String(t||'').trim().match(/folders\/([\w-]{15,})/)||String(t||'').trim().match(/^([\w-]{15,})$/); return m?m[1]:''; };
 async function copiarScript(btn) {
-  const a=idPasta(ligaCat), b=idPasta(ligaOut);
-  if(!a||!b||a===b) { alert('Cole os links das duas pastas do Drive. Cada link tem o trecho /folders/ e um código.'); return; }
-  try { const cod=await rpc('sync_codigo',{}); const t=$('gsModelo').textContent.replace('@@CAT@@',a).replace('@@OUTRAS@@',b).replace('@@SEGREDO@@',cod);
-    await navigator.clipboard.writeText(t); btn.textContent='Copiado'; setTimeout(()=>btn.textContent='Copiar script',3000); } catch(e){ alert('Não foi possível copiar: '+msgErro(e)); }
+  const id=idPasta($('lgRaiz').value); if(!id) { alert('Cole o link da pasta PREV CP888. Ele tem o trecho /folders/ e um código.'); return; }
+  try { const c=await rpc('sync_config',{}); await navigator.clipboard.writeText($('gsModelo').textContent.replace('@@RAIZ@@',id).replace('@@SEGREDO@@',c.codigo)); btn.textContent='Copiado'; setTimeout(()=>btn.textContent='Copiar script',3000); } catch(e){ alert('Não foi possível copiar: '+msgErro(e)); }
 }
 const patchPasta = (id,b) => sbFetch(`/rest/v1/drive_pastas?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',body:JSON.stringify(b)});
-async function vincularPasta(id, cid) { if(!cid) return; const p=pastas.find(x=>x.id===id); try { await patchPasta(id,{cliente_id:cid}); await sbFetch(`/rest/v1/clientes?id=eq.${cid}`,{method:'PATCH',body:JSON.stringify({drive_link:p.url,criar_pasta:false})}); await carregarAcomp(); } catch(e){ alert(msgErro(e)); } }
+async function vincularPasta(id, cid) { if(!cid) return; const p=pastas.find(x=>x.id===id), c=cliDe(cid), int=String(p.grupo||'').startsWith('INT_'); try { await patchPasta(id,{cliente_id:cid}); await sbFetch(`/rest/v1/clientes?id=eq.${cid}`,{method:'PATCH',body:JSON.stringify(int?{pasta_interna:p.url,criar_pasta:false,...(c.drive_link?{}:{drive_link:p.url})}:{drive_link:p.url})}); await carregarAcomp(); } catch(e){ alert(msgErro(e)); } }
 async function ignorarPasta(id) { try { await patchPasta(id,{ignorar:true}); await carregarAcomp(); } catch(e){ alert(msgErro(e)); } }
 async function pedirPasta(id) { try { await sbFetch(`/rest/v1/clientes?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({criar_pasta:true})}); await carregarAcomp(); if(fichaId) abaFicha(fichaAba); } catch(e){ alert(msgErro(e)); } }
-function clienteDaPasta(id) { const p=pastas.find(x=>x.id===id); openAddCliente(); $('ncNome').value=p.nome; $('ncDrive').value=p.url; $('ncPasta').checked=false; if(p.grupo==='CAT') $('ncTipo').value='Auxílio-Acidente'; }
+function clienteDaPasta(id) { const p=pastas.find(x=>x.id===id); openAddCliente(); entradaPasta=p.criado_em; $('ncNome').value=p.nome.replace(/^\s*CAT[\s_-]+/i,''); $('ncDrive').value=p.url; $('ncPasta').checked=false; $('ncOrigem').value=['CAT','OUTRAS'].includes(p.grupo)?'CP888':'ACAOPREV'; if(p.grupo==='CAT') $('ncTipo').value='Auxílio-Acidente'; }
 
 // ── Ficha do cliente ──────────────────────────────────────
 function abrirFicha(id, aba='and') {
@@ -4719,7 +4775,7 @@ function abrirFicha(id, aba='and') {
 function cabecalhoFicha() {
   const c=cliDe(fichaId); if(!c) return fecharFicha();
   $('fiNome').textContent=c.nome;
-  $('fiInfo').innerHTML=`<select aria-label="Etapa" onchange="mudarEtapa(this.value)">${ETAPAS.map(([k,n])=>`<option value="${k}"${k===(c.etapa||'analise')?' selected':''}>${n}</option>`).join('')}</select><span>${escH(c.tipo_beneficio||'Matéria não informada')}</span><span>${makeAdvBadges(c.responsavel,24,'.62rem')||'Sem responsável'}</span>${c.cpf?`<span>CPF ${escH(c.cpf)}</span>`:''}${c.nb?`<span>NB ${escH(c.nb)}</span>`:''}${fmtTels(c.whatsapp)}${ehEtapaPre(c.etapa)?`<form class="prot" onsubmit="event.preventDefault();salvarProtocolo()"><label>Protocolo no INSS <input type="date" id="fiProt" max="${new Date(Date.now()-108e5).toISOString().slice(0,10)}" value="${c.protocolo_em||''}"></label><label>Nº <input type="text" id="fiProtN" maxlength="40" value="${escH(c.protocolo_num||'')}"></label><button class="b2">Salvar protocolo</button>${c.etapa==='inss'||c.protocolo_em?`<span>${txtProt(c)}</span>`:''}</form>`:''}`;
+  $('fiInfo').innerHTML=`<select aria-label="Etapa" onchange="mudarEtapa(this.value)">${ETAPAS.map(([k,n])=>`<option value="${k}"${k===(c.etapa||'analise')?' selected':''}>${n}</option>`).join('')}</select><span>${escH(c.tipo_beneficio||'Matéria não informada')}</span><span>${makeAdvBadges(c.responsavel,24,'.62rem')||'Sem responsável'}</span><select aria-label="Origem" onchange="campoCliente('origem',this.value||null)"><option value="">Origem: definir</option>${Object.entries(ORIGENS).map(([k,n])=>`<option value="${k}"${k===c.origem?' selected':''}>${n}</option>`).join('')}</select>${c.cpf?`<span>CPF ${escH(c.cpf)}</span>`:''}${c.nb?`<span>NB ${escH(c.nb)}</span>`:''}${fmtTels(c.whatsapp)}${ehEtapaPre(c.etapa)||c.resp_jud?`<div class="prot">${ehEtapaPre(c.etapa)?selResp(c,'resp_adm','Administrativo'):''}${selResp(c,'resp_jud','Judicial')}</div>`:''}${emTriagem(c)?`<div class="prot tri"><span>${txt48(c.entrada_em)}</span><button class="b1" onclick="aceitarCP()">Aceitar o caso</button><button class="b2" onclick="devolverCP()">Devolver à CP888</button></div>`:''}${c.devolvido_em?`<div class="prot"><span class="velho">Devolvido à CP888 em ${dtBR(c.devolvido_em)}${c.devolucao_motivo?': '+escH(c.devolucao_motivo):''}</span></div>`:''}${ehEtapaPre(c.etapa)&&!emTriagem(c)?`<form class="prot" onsubmit="event.preventDefault();salvarProtocolo()"><label>Protocolo no INSS <input type="date" id="fiProt" max="${new Date(Date.now()-108e5).toISOString().slice(0,10)}" value="${c.protocolo_em||''}"></label><label>Nº <input type="text" id="fiProtN" maxlength="40" value="${escH(c.protocolo_num||'')}"></label><button class="b2">Salvar protocolo</button>${c.etapa==='inss'||c.protocolo_em?`<span>${txtProt(c)}</span>`:''}</form>`:''}`;
 }
 async function salvarProtocolo() {
   try { await sbFetch(`/rest/v1/clientes?id=eq.${fichaId}`,{method:'PATCH',body:JSON.stringify({protocolo_em:$('fiProt').value||null,protocolo_num:$('fiProtN').value.trim()||null})}); await carregarAcomp(); cabecalhoFicha(); abaFicha(fichaAba); } catch(e){ alert(msgErro(e)); }
@@ -4732,6 +4788,83 @@ async function mudarEtapa(v) {
   if(v==='ajuizado'&&!processos.some(p=>String(p.cliente_id)===String(c.id))) alert('Lembre de preencher o número do processo em "Editar cadastro". Sem ele, o portal não consegue acompanhar a ação.');
   try { await sbFetch(`/rest/v1/clientes?id=eq.${c.id}`,{method:'PATCH',body:JSON.stringify({etapa:v})}); await carregarAcomp(); cabecalhoFicha(); abaFicha(fichaAba); } catch(e){ alert(msgErro(e)); cabecalhoFicha(); }
 }
+const selResp = (c,k,n) => `<label>${n} <select onchange="campoCliente('${k}',this.value||null)"><option value="">Automático</option>${USERS.map(u=>`<option value="${u.id}"${u.id===c[k]?' selected':''}>${escH(u.name)}</option>`).join('')}</select></label>`;
+async function campoCliente(k,v) { await gravarCliente({[k]:v}); }
+async function gravarCliente(b) { const id=fichaId; try { await sbFetch(`/rest/v1/clientes?id=eq.${id}`,{method:'PATCH',body:JSON.stringify(b)}); await carregarAcomp(); } catch(e){ alert(msgErro(e)); } if(fichaId===id){ cabecalhoFicha(); abaFicha(fichaAba); } }
+function aceitarCP() { if(confirm('Aceitar este caso? Ele vai para o administrativo e a pasta interna será criada no Drive.')) gravarCliente({etapa:'inss'}); }
+function devolverCP() { const m=prompt('Motivo da devolução (vai para a tarefa do responsável por avisar a CP888):'); if(m===null) return; if(!m.trim()){ alert('Informe o motivo da devolução.'); return; } gravarCliente({etapa:'encerrado',devolvido_em:new Date().toISOString(),devolucao_motivo:m.trim().slice(0,300)}); }
+
+// ── Tarefas ───────────────────────────────────────────────
+const hojeISO = () => new Date(Date.now()-108e5).toISOString().slice(0,10);
+const minhasTarefas = () => tarefas.filter(t=>t.responsavel===meuColab);
+const nomeDe = k => (USERS.find(u=>u.id===k)||{}).name||k||'Sem responsável';
+function txtPrazo(p) { if(!p) return 'sem prazo'; const d=Math.round((Date.parse(p)-Date.parse(hojeISO()))/864e5), b=p.split('-').reverse().join('/');
+  return d<0?`<b class="velho">atrasada: ${b}</b>`:d===0?'<b class="v60">hoje</b>':d===1?`amanhã, ${b}`:`até ${b}`; }
+function htmlTarefa(t, semCliente) { const c=t.cliente_id&&cliDe(t.cliente_id);
+  return `<div class="tf"><input type="checkbox" aria-label="Concluir: ${escH(t.titulo)}" onchange="concluirTarefa('${t.id}',this)"><div><div class="pub-n">${escH(t.titulo)}</div><div class="pub-m">${c&&!semCliente?`<button class="lk" onclick="abrirFicha('${c.id}','tar')">${escH(c.nome)}</button> · `:''}${txtPrazo(t.prazo)}</div></div>${makeAdvBadges(t.responsavel,24,'.62rem')}</div>`; }
+async function concluirTarefa(id,el) { const t=tarefas.find(x=>x.id===id);
+  const passo={protocolar:'Para concluir, informe a data do protocolo na ficha do cliente. A tarefa fecha sozinha.',ajuizar:'Para concluir, preencha o número do processo no cadastro do cliente. A tarefa fecha sozinha.',triagem:'Para concluir, aceite ou devolva o caso (ou mude a etapa) na ficha do cliente.'}[t.chave];
+  if(passo){ el.checked=false; alert(passo); abrirFicha(t.cliente_id,'and'); return; }
+  el.disabled=true;
+  try { if(t.chave==='docs') await sbFetch(`/rest/v1/clientes?id=eq.${t.cliente_id}`,{method:'PATCH',body:JSON.stringify({etapa:'analise'})});
+    else await sbFetch(`/rest/v1/tarefas?id=eq.${id}`,{method:'PATCH',body:JSON.stringify({concluida_em:new Date().toISOString()})});
+    await carregarAcomp(); if(fichaId){ cabecalhoFicha(); abaFicha(fichaAba); } } catch(e){ el.checked=false; el.disabled=false; alert(msgErro(e)); } }
+const formTarefa = cid => `<form class="nt" onsubmit="event.preventDefault();novaTarefa(this,${cid?`'${cid}'`:'null'})"><input type="text" name="t" placeholder="Nova tarefa" aria-label="Nova tarefa" maxlength="200" required><select name="r" aria-label="Responsável">${USERS.map(u=>`<option value="${u.id}"${u.id===meuColab?' selected':''}>${escH(u.name)}</option>`).join('')}</select><input type="date" name="p" aria-label="Prazo"><button class="b1">Criar tarefa</button></form>`;
+async function novaTarefa(f,cid) { try { await sbFetch('/rest/v1/tarefas',{method:'POST',body:JSON.stringify({titulo:f.t.value.trim(),responsavel:f.r.value,prazo:f.p.value||null,cliente_id:cid})}); f.reset(); await carregarAcomp(); if(fichaId) abaFicha('tar'); } catch(e){ alert(msgErro(e)); } }
+let tarefaDe=null;
+function renderTarefas() {
+  const q=tarefaDe===null?meuColab:tarefaDe, h=hojeISO(), em7=new Date(Date.now()-108e5+7*864e5).toISOString().slice(0,10);
+  const l=tarefas.filter(t=>!q||t.responsavel===q), dm=demandas.filter(d=>demAberta(d)&&(!q||donoDem(d)===q)), pb=pubsPend.filter(p=>!q||clientesDoNumero(p.numero).some(c=>temResp(c,q))||(!clientesDoNumero(p.numero).length&&String(p.oab_de||'').split(',').includes(q)));
+  const bl=(n,x)=>x.length?`<section><div class="sec-h"><h3>${n}</h3><span class="cnt">${x.length}</span></div>${x.map(t=>htmlTarefa(t)).join('')}</section>`:'';
+  const ativo=document.activeElement; if(ativo&&ativo.closest&&ativo.closest('#tab-tarefas .nt')) return;
+  $('tab-tarefas').innerHTML=`<div class="nv-top"><div><h2>Tarefas</h2><p class="nv-sub">O que cada pessoa tem de fazer. As tarefas do fluxo são criadas sozinhas quando o cliente muda de etapa.</p></div><select aria-label="De quem" onchange="tarefaDe=this.value;renderTarefas()"><option value="">De toda a equipe</option>${USERS.map(u=>`<option value="${u.id}"${u.id===q?' selected':''}>${u.id===meuColab?'Minhas tarefas':escH(u.name)}</option>`).join('')}</select></div>
+    ${formTarefa(null)}
+    ${bl('Atrasadas',l.filter(t=>t.prazo&&t.prazo<h))}${bl('Para hoje',l.filter(t=>t.prazo===h))}${bl('Próximos 7 dias',l.filter(t=>t.prazo>h&&t.prazo<=em7))}${bl('Mais adiante',l.filter(t=>t.prazo>em7))}${bl('Sem prazo',l.filter(t=>!t.prazo))}
+    ${dm.length?`<section><div class="sec-h"><h3>Pareceres e revisões</h3><span class="cnt">${dm.length}</span></div>${dm.map(d=>`<div class="tf"><span></span><div><button class="lk" onclick="abrirDemanda('${d.id}')">${escH(d.nome)}</button><div class="pub-m">${d.tipo} · ${demNome(d.etapa)} · ${txtPrazo(d.prazo)}</div></div>${makeAdvBadges(donoDem(d),24,'.62rem')}</div>`).join('')}</section>`:''}
+    ${pb.length?`<p class="nv-sub">${pb.length} ${pb.length===1?'publicação':'publicações'} a tratar. <button class="lk" onclick="activateTab('publicacoes')">Ver publicações</button></p>`:''}
+    ${l.length||dm.length||pb.length?'':'<p class="vz">Nenhuma tarefa em aberto.</p>'}`;
+}
+
+// ── CP888 ─────────────────────────────────────────────────
+const emTriagem = c => c.origem==='CP888'&&['documentos','analise'].includes(c.etapa)&&!c.devolvido_em;
+function txt48(d) { if(!d) return ''; const h=48-(Date.now()-Date.parse(d))/36e5; return h<=0?`<b class="velho">prazo de 48 h vencido</b>`:`<span class="${h<=12?'velho':''}">${h<1?'menos de 1 h':Math.floor(h)+' h'} para aceitar ou devolver</span>`; }
+let relMes='';
+function dadosRel() { const m=relMes||(relMes=hojeISO().slice(0,7)), no=d=>d&&new Date(Date.parse(d)-108e5).toISOString().slice(0,7)===m, l=clientesAll.filter(c=>c.origem==='CP888');
+  return { m, l, rec:l.filter(c=>no(c.entrada_em||c.created_at)), ac:l.filter(c=>no(c.aceito_em)), dv:l.filter(c=>no(c.devolvido_em)) }; }
+const faseCP = c => c.devolvido_em?'Devolvido':['documentos','analise'].includes(c.etapa)?'Em triagem':c.etapa==='inss'?(c.protocolo_em?'Administrativo protocolado no INSS':'Preparando o administrativo'):['inicial','pronto'].includes(c.etapa)?'Preparando a ação':c.etapa==='ajuizado'?'Ação ajuizada':'Encerrado';
+function copiarRel(btn) { const d=dadosRel(), [a,m]=d.m.split('-');
+  const t=`Relatório AÇÃOPREV / CP888 - ${m}/${a}\n\nRecebidos: ${d.rec.length}\nAceitos: ${d.ac.length}\nDevolvidos: ${d.dv.length}\n${d.dv.map(c=>`  - ${c.nome}: ${c.devolucao_motivo||''}\n`).join('')}\nSituação dos casos:\n${d.l.filter(c=>!c.devolvido_em).map(c=>`- ${c.nome}: ${faseCP(c)}`).join('\n')||'- nenhum'}`;
+  navigator.clipboard.writeText(t).then(()=>{ btn.textContent='Copiado'; setTimeout(()=>btn.textContent='Copiar relatório',2500); }); }
+function renderCP888() {
+  const nov=pastasSem().filter(p=>['CAT','OUTRAS'].includes(p.grupo)), tri=clientesAll.filter(emTriagem).sort((a,b)=>String(a.entrada_em).localeCompare(String(b.entrada_em))), d=dadosRel();
+  $('tab-cp888').innerHTML=`<div><h2>CP888</h2><p class="nv-sub">Casos enviados pela Camila e pela Patrícia. O escritório tem 48 horas para aceitar ou devolver cada um.</p></div>
+    <section><div class="sec-h"><h3>Pastas novas, ainda não cadastradas</h3><span class="cnt">${nov.length}</span></div>${nov.map(p=>`<div class="mb"><div><a class="pub-n" style="text-decoration:none" href="${escH(urlOk(p.url))}" target="_blank" rel="noopener">${escH(p.nome)}</a><div class="pub-m">${p.arquivos} arquivos${p.criado_em?' · '+txt48(p.criado_em):''}</div></div><button class="b1" onclick="clienteDaPasta('${p.id}')">Cadastrar cliente</button><button class="lk" onclick="ignorarPasta('${p.id}')">Não é cliente</button></div>`).join('')||'<p class="vz">Nenhuma pasta nova.</p>'}</section>
+    <section><div class="sec-h"><h3>Em triagem</h3><span class="cnt">${tri.length}</span></div>${tri.map(c=>`<div class="mb"><div><button class="lk" style="color:var(--text);text-decoration:none;font-size:.95rem" onclick="abrirFicha('${c.id}')">${escH(c.nome)}</button><div class="pub-m">${etapaNome(c.etapa)} · ${txt48(c.entrada_em)}</div></div>${makeAdvBadges(c.responsavel,24,'.62rem')}</div>`).join('')||'<p class="vz">Nenhum caso em triagem.</p>'}</section>
+    <section><div class="sec-h"><h3>Relatório do mês</h3><span class="nv-f"><input type="month" aria-label="Mês" value="${d.m}" onchange="relMes=this.value;renderCP888()"><button class="b2" onclick="copiarRel(this)">Copiar relatório</button></span></div>
+      <p class="nv-sub" style="padding:10px 0">Recebidos: <b>${d.rec.length}</b> · Aceitos: <b>${d.ac.length}</b> · Devolvidos: <b>${d.dv.length}</b>. O relatório leva só o nome do cliente e a fase.</p>
+      ${d.l.map(c=>`<div class="mb"><div class="pub-n">${escH(c.nome)}</div><span class="pub-m">${faseCP(c)}</span></div>`).join('')}</section>`;
+}
+
+// ── Pareceres e revisões ──────────────────────────────────
+const DEM=[['pedido','Pedido'],['analise','Em análise'],['revisao','Revisão de outro advogado'],['entregue','Entregue']];
+const demNome = e => (DEM.find(x=>x[0]===e)||[,'Encerrado'])[1], demAberta = d => ['pedido','analise','revisao'].includes(d.etapa), donoDem = d => d.etapa==='revisao'?(d.revisor||d.responsavel):d.responsavel;
+function renderPareceres() {
+  const l=demandas.filter(d=>!origemF||d.origem===origemF);
+  $('tab-pareceres').innerHTML=`<div class="nv-top"><div><h2>Pareceres e revisões</h2><p class="nv-sub">Análises do escritório que ainda não são um caso. Se o parecer for favorável, vira cliente.</p></div><button class="b1" onclick="abrirDemanda()">Novo pedido</button></div>
+    <div class="quadro q4">${DEM.map(([k,n])=>{ const x=l.filter(d=>d.etapa===k); return `<div class="col"><div class="col-h"><span>${n}</span><span class="cnt">${x.length}</span></div>${x.map(d=>`<div class="cc" tabindex="0" onclick="abrirDemanda('${d.id}')" onkeydown="if(event.key==='Enter')abrirDemanda('${d.id}')"><div class="cc-n">${escH(d.nome)}</div><div class="cc-m">${d.tipo}${d.origem==='CP888'?' · CP888':''}</div><div class="cc-u">${escH(d.assunto||'')}</div><div class="cc-f"><span>${makeAdvBadges(donoDem(d),22,'.6rem')||'Sem responsável'}</span><span>${demAberta(d)?txtPrazo(d.prazo):''}</span></div></div>`).join('')}</div>`; }).join('')}</div>`;
+}
+let demId=null;
+function abrirDemanda(id) { const d=id?demandas.find(x=>x.id===id):{tipo:'Parecer',origem:'ACAOPREV',etapa:'pedido'}; demId=id||null;
+  const us=v=>'<option value="">Definir</option>'+USERS.map(u=>`<option value="${u.id}"${u.id===v?' selected':''}>${escH(u.name)}</option>`).join('');
+  $('dmT').textContent=id?'Pedido de análise':'Novo pedido de análise'; $('dmNome').value=d.nome||''; $('dmTipo').value=d.tipo; $('dmOrig').value=d.origem; $('dmAss').value=d.assunto||''; $('dmResp').innerHTML=us(d.responsavel); $('dmRev').innerHTML=us(d.revisor); $('dmPrazo').value=d.prazo||''; $('dmEt').innerHTML=[...DEM,['encerrado','Encerrado']].map(([k,n])=>`<option value="${k}"${k===d.etapa?' selected':''}>${n}</option>`).join(''); $('dmPasta').value=d.pasta||''; $('dmConc').value=d.conclusao||''; $('dmErr').textContent='';
+  $('dmDel').style.display=$('dmCli').style.display=id?'':'none'; $('modDemanda').style.display='flex'; }
+async function salvarDemanda() { const v=i=>$(i).value.trim()||null, b={nome:v('dmNome'),tipo:v('dmTipo'),origem:v('dmOrig'),assunto:v('dmAss'),responsavel:v('dmResp'),revisor:v('dmRev'),prazo:v('dmPrazo'),etapa:v('dmEt'),pasta:v('dmPasta'),conclusao:v('dmConc')};
+  if(b.etapa==='revisao'&&(!b.revisor||b.revisor===b.responsavel)) { $('dmErr').textContent='Escolha quem vai revisar. Precisa ser outra pessoa.'; return false; }
+  if(b.pasta&&!urlOk(b.pasta)) { $('dmErr').textContent='O link da pasta precisa começar com https://'; return false; }
+  try { await sbFetch('/rest/v1/demandas'+(demId?`?id=eq.${demId}`:''),{method:demId?'PATCH':'POST',body:JSON.stringify(b)}); $('modDemanda').style.display='none'; await carregarAcomp(); return true; } catch(e){ $('dmErr').textContent=msgErro(e); return false; } }
+async function excluirDemanda() { if(!confirm('Excluir este pedido?')) return; try { await sbFetch(`/rest/v1/demandas?id=eq.${demId}`,{method:'DELETE'}); $('modDemanda').style.display='none'; await carregarAcomp(); } catch(e){ $('dmErr').textContent=msgErro(e); } }
+async function demandaVirarCliente() { const n=$('dmNome').value.trim(), o=$('dmOrig').value, p=$('dmPasta').value.trim(); if(demandas.find(d=>d.id===demId).etapa!=='encerrado') $('dmEt').value='entregue'; if(!await salvarDemanda()) return; openAddCliente(); $('ncNome').value=n; $('ncOrigem').value=o; if(p) $('ncDrive').value=p; }
+
 async function abaFicha(aba) {
   fichaAba=aba; document.querySelectorAll('.fi-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.f===aba));
   const id=fichaId, c=cliDe(id), box=$('fiCorpo'); if(!c) return; const ainda=()=>fichaId===id&&fichaAba===aba;
@@ -4742,6 +4875,10 @@ async function abaFicha(aba) {
       box.innerHTML=`<form onsubmit="event.preventDefault();novoAndamento(this)" style="margin-bottom:22px"><textarea id="fiTxt" rows="3" style="width:100%;resize:vertical" placeholder="O que aconteceu? Ex.: cliente enviou o laudo; perícia do INSS marcada para 14/01." aria-label="Novo andamento" required></textarea><button class="b1" style="margin-top:8px">Registrar andamento</button></form>
         ${l.map(a=>`<div class="ln ${a.automatico?'auto':''}"><div class="ln-t">${escH(a.texto)}</div><div class="ln-m">${dtBR(a.criado_em)}${a.autor?' · '+escH((USERS.find(u=>u.id===a.autor)||{}).name||a.autor):''}${!a.automatico&&a.autor===meuColab?` · <button class="lk" style="font-size:.79rem" onclick="apagarAndamento('${a.id}')">Apagar</button>`:''}</div></div>`).join('')||'<p class="vz">Nenhum andamento registrado para este cliente.</p>'}
         ${c.observacoes?`<div class="sec-h" style="margin-top:14px"><h3>Observações do cadastro</h3></div><p class="pub-t" style="padding-top:8px">${escH(c.observacoes)}</p>`:''}`;
+    } else if(aba==='tar') {
+      const l=await sbFetch(`/rest/v1/tarefas?cliente_id=eq.${id}&order=concluida_em.desc.nullsfirst,prazo.asc.nullslast&limit=200`)||[]; if(!ainda()) return;
+      const ab=l.filter(t=>!t.concluida_em), ok=l.filter(t=>t.concluida_em);
+      box.innerHTML=formTarefa(id)+(ab.map(t=>htmlTarefa(t,true)).join('')||'<p class="vz">Nenhuma tarefa em aberto.</p>')+(ok.length?`<div class="sec-h" style="margin-top:20px"><h3>Concluídas</h3></div>${ok.map(t=>`<div class="tf"><span class="fonte">✓</span><div><div class="pub-m">${escH(t.titulo)}</div><div class="fonte">${dtBR(t.concluida_em)}${t.concluida_por?' · '+escH(nomeDe(t.concluida_por)):''}</div></div></div>`).join('')}`:'');
     } else if(aba==='proc') {
       const ps=processos.filter(p=>String(p.cliente_id)===String(id));
       const m=ps.length?await sbFetch(`/rest/v1/movimentos?numero=in.(${ps.map(p=>p.numero).join(',')})&order=data.desc&limit=300`)||[]:[]; if(!ainda()) return;
@@ -4752,7 +4889,7 @@ async function abaFicha(aba) {
       const ps=pastas.filter(p=>String(p.cliente_id)===String(id)&&!p.ausente);
       const a=ps.length?await sbFetch(`/rest/v1/drive_arquivos?pasta_id=in.(${ps.map(p=>p.id).join(',')})&order=caminho,nome&limit=1000`)||[]:[]; if(!ainda()) return;
       let cam=null;
-      box.innerHTML=(urlOk(c.drive_link)?`<p style="margin-bottom:14px"><a class="b1" style="text-decoration:none" href="${escH(urlOk(c.drive_link))}" target="_blank" rel="noopener">Abrir pasta no Drive</a></p>`:c.criar_pasta?'<p class="vz">A pasta será criada na próxima sincronização, em até 15 minutos.</p>':`<p class="vz">Este cliente ainda não tem pasta. <button class="lk" onclick="pedirPasta('${id}')">Criar pasta no Drive</button></p>`)
+      box.innerHTML=(urlOk(c.drive_link)?`<p style="margin-bottom:14px;display:flex;gap:10px;flex-wrap:wrap"><a class="b1" style="text-decoration:none" href="${escH(urlOk(c.drive_link))}" target="_blank" rel="noopener">${c.pasta_interna&&c.pasta_interna!==c.drive_link?'Abrir pasta de entrada (CP888)':'Abrir pasta no Drive'}</a>${urlOk(c.pasta_interna)&&c.pasta_interna!==c.drive_link?`<a class="b1" style="text-decoration:none" href="${escH(urlOk(c.pasta_interna))}" target="_blank" rel="noopener">Abrir pasta interna</a>`:''}</p>${c.criar_pasta?'<p class="pub-m">A pasta interna será criada na próxima sincronização, em até 15 minutos.</p>':''}`:c.criar_pasta?'<p class="vz">A pasta será criada na próxima sincronização, em até 15 minutos.</p>':`<p class="vz">Este cliente ainda não tem pasta. <button class="lk" onclick="pedirPasta('${id}')">Criar pasta no Drive</button></p>`)
         +a.map(x=>{ const h=x.caminho!==cam?(cam=x.caminho,cam?`<h3 style="margin:18px 0 2px;font-size:.92rem">${escH(cam)}</h3>`:''):''; return h+`<a class="arq" href="${escH(urlOk(x.url))}" target="_blank" rel="noopener"><div>${escH(x.nome)}</div><span>${dtBR(x.modificado_em)}</span></a>`; }).join('')
         +(urlOk(c.drive_link)&&!a.length?'<p class="vz">Os arquivos aparecem aqui após a próxima sincronização, se a pasta estiver dentro da pasta de clientes.</p>':'');
     }
