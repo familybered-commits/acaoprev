@@ -721,6 +721,11 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
 .tf{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;align-items:start;padding:10px 0;border-bottom:1px solid var(--brd)}.tf input{accent-color:var(--gold);width:17px;height:17px;margin-top:3px;cursor:pointer}
 .nt{display:flex;gap:8px;flex-wrap:wrap}.nt input[name=t]{flex:1;min-width:200px}.nt input,.nt select,.nv input[type=month],.prot select{background:var(--d3);border:1px solid var(--brds);border-radius:6px;padding:7px 10px;color:var(--text);font-family:'Lora',serif;font-size:.84rem;color-scheme:dark}.tri{align-items:center}
 .quadro.q4{grid-template-columns:repeat(4,minmax(212px,1fr))}@media (max-width:820px){.quadro.q4{grid-template-columns:repeat(4,82vw)}}
+.ajl{display:flex;justify-content:flex-end;padding:8px clamp(1rem,3vw,2.2rem) 0;font-size:.84rem}
+#tab-ajuda{position:relative}#ajQuadro{flex:1;width:100%;border:0;min-height:0;background:#fff}#ajQuadro[hidden],.aj-ad[hidden]{display:none}
+.aj-av{padding:28px clamp(1rem,3vw,2.2rem);color:var(--t2);max-width:62ch;line-height:1.6}.aj-av:empty{display:none}.aj-av p{margin-bottom:14px}
+.aj-ad{padding:8px clamp(1rem,3vw,2.2rem);border-top:1px solid var(--brd);font-size:.84rem}.aj-ad input,.aj-av input{position:absolute;opacity:0;width:1px;height:1px}.aj-ad input:focus-visible+*,.aj-ad:focus-within label{outline:2px solid var(--gold)}label.lk,label.b1{cursor:pointer}
+@media (max-width:820px){#ajQuadro{min-height:calc(100vh - 170px)}}
 </style>
 </head>
 <body>
@@ -787,6 +792,8 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
     <div class="side-g">Gestão</div>
     <button class="tbtn" data-tab="financeiro" id="tab-btn-financeiro" style="display:none">Financeiro</button>
     <button class="tbtn" data-tab="equipe">Equipe <span class="cnt" id="n-equipe"></span></button>
+    <div class="side-g">Ajuda</div>
+    <button class="tbtn" data-tab="ajuda">Como usar o portal</button>
     <div class="side-u">
       <div style="display:flex;gap:9px;align-items:center"><div class="pav" id="pav"></div><div><div class="pname" id="pnm"></div><div class="cc-m" id="prl"></div></div></div>
       <button class="ibtn" onclick="abrirMeusDados()">Meus dados e OAB</button>
@@ -796,6 +803,9 @@ nav{position:fixed;top:0;left:0;right:0;z-index:200;background:rgba(13,13,13,.97
     </div>
   </aside>
   <div class="main">
+  <div class="ajl" id="ajl"><button class="lk" onclick="abrirAjuda(AJUDA[abaAtual])">Como usar esta tela</button></div>
+  <div class="tpane" id="tab-ajuda" style="display:none"><div class="aj-av" id="ajAviso"></div><iframe id="ajQuadro" title="Tutorial do portal" sandbox="allow-scripts" hidden></iframe>
+    <div class="aj-ad" id="ajAdm" hidden><label class="lk" for="ajArq">Trocar o arquivo do tutorial</label><input type="file" id="ajArq" accept=".html,text/html" onchange="enviarAjuda(this)"></div></div>
   <div class="tpane nv on" id="tab-painel"></div>
   <div class="tpane nv" id="tab-andamento" style="display:none">
     <div class="nv-top"><div><h2>Clientes em andamento</h2><p class="nv-sub">Quem ainda não tem ação ajuizada, por etapa. Clique em um cliente para registrar o andamento.</p></div>
@@ -3646,7 +3656,7 @@ async function logout(silencioso){
   leadsAll=[]; ativAll=[]; potenciaisAll=[]; finAll=[]; casosAll=[]; clientesAll=[]; finData=[];
   document.getElementById('s-portal').classList.remove('on');
   document.getElementById('s-login').classList.add('on');
-  fecharFicha(); processos=[];pubsPend=[];movsRec=[];pubsOk=[];andUlt={};pastas=[];equipe=[];eu=null;tarefas=[];demandas=[];cfg={};tarefaDe=null;
+  fecharFicha(); limparAjuda(); processos=[];pubsPend=[];movsRec=[];pubsOk=[];andUlt={};pastas=[];equipe=[];eu=null;tarefas=[];demandas=[];cfg={};tarefaDe=null;
   ['tab-painel','quadro','ajuizados','publicacoes','tab-drive','tab-equipe','tab-tarefas','tab-cp888','tab-pareceres','clientesGrid','casosGrid','arquivoGrid','potGrid','leadsList','finTbody','fiCorpo','fiNome','fiInfo','cliDetNome','cliDetMeta','funilCols','perfilCards','atividList','mcdMeta','mcdRelato'].forEach(id=>{ const el=document.getElementById(id); if(el) el.innerHTML=''; });
   document.querySelectorAll('.overlay').forEach(o=>o.style.display='none');
   document.getElementById('pinIn').value=''; document.getElementById('perr').textContent='';
@@ -3744,6 +3754,8 @@ function activateTab(name){
   if(name==='operacao')   opInit();
   if(name==='casos')      reloadCasos();
   if(name==='financeiro') renderFin();
+  document.getElementById('ajl').style.display=AJUDA[name]?'':'none';
+  if(name==='ajuda') renderAjuda();
   if(name==='arquivo')    reloadArquivo();
 }
 
@@ -4902,6 +4914,43 @@ async function apagarAndamento(id) { if(!confirm('Apagar este andamento?')) retu
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&fichaId) fecharFicha(); });
 // Atualiza sozinho a cada minuto, enquanto a aba estiver visível e ninguém estiver escolhendo algo numa lista
 setInterval(()=>{ const t=document.activeElement&&document.activeElement.tagName; if(cu&&!document.hidden&&t!=='SELECT'&&!/^lg/.test(document.activeElement.id||'')) carregarAcomp(); }, 60000);
+
+
+// ═══ AJUDA: tutorial guardado em área privada do Supabase ═══
+// Cada tela leva ao trecho do tutorial que fala dela.
+const AJUDA = { painel:'painel', tarefas:'tarefas', cp888:'cp888', andamento:'cliente', ajuizados:'ajuizadas', pareceres:'pareceres', publicacoes:'publicacoes', clientes:'clientes', drive:'drive', casos:'casos', leads:'leads', funil:'leads', financeiro:'financeiro', equipe:'liberar' };
+const AJ_CAMINHO = '/escritorio/tutorial.html';
+let ajUrl = null, ajPara = '', ajLendo = false;
+function abrirAjuda(trecho) { ajPara = trecho || ''; activateTab('ajuda'); }
+function limparAjuda() { if (ajUrl) URL.revokeObjectURL(ajUrl); ajUrl = null; ajPara = ''; $('ajQuadro').hidden = true; $('ajQuadro').removeAttribute('src'); $('ajAdm').hidden = true; $('ajAviso').innerHTML = ''; }
+function mostrarAjuda() { $('ajAviso').innerHTML = ''; $('ajQuadro').hidden = false; const q = $('ajQuadro'), alvo = ajPara; ajPara = ''; if (!q.getAttribute('src')) q.src = ajUrl + (alvo ? '#' + alvo : ''); else if (alvo) setTimeout(() => q.contentWindow.postMessage(alvo, '*'), 80); $('ajAdm').hidden = !(eu && eu.papel === 'admin'); }
+async function renderAjuda() {
+  if (ajUrl) return mostrarAjuda();
+  if (ajLendo) return;
+  ajLendo = true; $('ajAviso').textContent = 'Abrindo o tutorial…'; const quem = eu;
+  try {
+    const r = await fetch(SUPABASE_URL + '/storage/v1/object/authenticated' + AJ_CAMINHO, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (await tokenValido()) }, cache: 'no-cache' });
+    if (r.ok) { const t = await r.text(); if (eu !== quem) return; ajUrl = URL.createObjectURL(new Blob([t], { type: 'text/html;charset=utf-8' })); return mostrarAjuda(); }
+    const d = await r.json().catch(() => ({}));
+    if (!(r.status === 404 || /not.?found/i.test(d.error + ' ' + d.message))) throw new Error();
+    $('ajAviso').innerHTML = eu && eu.papel === 'admin'
+      ? '<p>O tutorial ainda não foi enviado. Escolha o arquivo <b>Como usar o portal AÇÃOPREV.html</b>. Só quem tem acesso liberado ao portal poderá abri-lo.</p><label class="b1" for="ajArq">Escolher o arquivo</label>'
+      : '<p>O tutorial ainda não está disponível. Avise o administrador.</p>';
+  } catch { $('ajAviso').innerHTML = '<p>Não foi possível abrir o tutorial agora. Verifique a internet.</p><button class="b2" onclick="renderAjuda()">Tentar de novo</button>'; }
+  finally { ajLendo = false; }
+}
+async function enviarAjuda(campo) {
+  const f = campo.files[0]; campo.value = ''; if (!f) return;
+  if (!/\.html?$/i.test(f.name)) { alert('Escolha o arquivo do tutorial, que termina em .html.'); return; }
+  if (f.size > 30 * 1024 * 1024) { alert('O arquivo passa de 30 MB.'); return; }
+  if (ajUrl && !confirm('Trocar o tutorial atual por "' + f.name + '"?')) return;
+  $('ajQuadro').hidden = true; $('ajAdm').hidden = true; $('ajAviso').textContent = 'Enviando o tutorial. Isso pode levar um minuto…';
+  try {
+    const r = await fetch(SUPABASE_URL + '/storage/v1/object' + AJ_CAMINHO, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + (await tokenValido()), 'Content-Type': 'text/html', 'x-upsert': 'true' }, body: new Blob([f], { type: 'text/html' }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).message || 'HTTP ' + r.status);
+    limparAjuda(); ajUrl = URL.createObjectURL(new Blob([f], { type: 'text/html;charset=utf-8' })); if (abaAtual === 'ajuda') mostrarAjuda();
+  } catch (e) { const tinha = ajUrl; $('ajAviso').textContent = ''; alert('O tutorial não foi enviado: ' + e.message); if (tinha) mostrarAjuda(); else renderAjuda(); }
+}
 
 iniciarSessao();
 </script>
